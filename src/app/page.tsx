@@ -11,6 +11,7 @@ import ExportButtons from "../components/ExportButtons";
 import FieldManager from "../components/FieldManager";
 import TemplateEditor from "../components/TemplateEditor";
 import BackgroundUploader from "../components/BackgroundUploader";
+import SaveWarning from "../components/SaveWarning";
 import ThemeToggle from "../components/ThemeToggle";
 import { ThemeProvider } from "../contexts/ThemeContext";
 import { themeClasses } from "../utils/themeClasses";
@@ -117,6 +118,8 @@ export default function Home() {
   return (
     <ThemeProvider>
       <div className={`min-h-screen ${themeClasses.page}`}>
+        <SaveWarning event={event} />
+
         {/* Header */}
         <header
           className={`${themeClasses.panel} shadow-sm border-b border-slate-200 dark:border-slate-800`}

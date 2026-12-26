@@ -3,12 +3,36 @@ import { createDefaultEvent } from "./defaultEvent";
 
 const STORAGE_KEY = "player-card-generator:saved-event";
 
+// Whether the latest save failed, exposed as a small store so the UI can warn
+// that work would be lost on reload.
+let saveFailed = false;
+const saveStatusListeners = new Set<() => void>();
+
+export function getSaveFailed(): boolean {
+  return saveFailed;
+}
+
+export function subscribeToSaveStatus(listener: () => void): () => void {
+  saveStatusListeners.add(listener);
+  return () => {
+    saveStatusListeners.delete(listener);
+  };
+}
+
+function setSaveFailed(failed: boolean): void {
+  if (failed === saveFailed) return;
+  saveFailed = failed;
+  saveStatusListeners.forEach((listener) => listener());
+}
+
 export function saveEventToStorage(event: SavedEvent): void {
   if (typeof window === "undefined") return;
 
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(event));
+    setSaveFailed(false);
   } catch (error) {
+    setSaveFailed(true);
     console.error("Failed to save event to localStorage:", error);
   }
 }

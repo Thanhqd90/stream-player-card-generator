@@ -3,8 +3,9 @@
 In priority order. `improve-step` takes the first open item. Reorder freely.
 `[ask]` items wait for the user. Names in backticks are goals in `npm run sim`.
 
-- [ ] **save-warning** Saving fails silently when browser storage fills up. `saveEventToStorage` only logs to the console. Tell the operator that the event is not saved and to export the event JSON. (`save-failure-is-visible`)
+- [x] **save-warning** Saving fails silently when browser storage fills up. `saveEventToStorage` only logs to the console. Tell the operator that the event is not saved and to export the event JSON. (`save-failure-is-visible`)
 - [ ] **save-capacity** 100 photos do not fit in localStorage (about 5MB), so a reload loses them. Move events to IndexedDB, migrate the existing localStorage event, and keep the old copy until the new one is confirmed. An event that fails to load must not be overwritten by the default one. The simulation reads and seeds localStorage, so update its helpers. (`photos-survive-reload`)
+- [ ] **unsaved-close** While a save has failed, ask before the tab is closed or reloaded (`beforeunload`).
 - [ ] **zip-renderer** ZIP export builds its own HTML in `ExportButtons.tsx` and ignores layer order, opacity, italics, letter spacing, text transform, border style, image fit and static images. Render `PlayerCard` instead. Failed cards are skipped silently: name them. (`zip-matches-single-export`)
 - [ ] **csv-headers** `csv.ts` checks required columns by field id but reads values by label, so the README's own format loses achievements and fun facts. Accept both, ignoring case, spaces and punctuation. (`csv-readme-headers`)
 - [ ] **csv-mapping** Spreadsheets arrive with headers like "Gamer Tag" or "Seed #". Recognise common names and let the operator map the rest before importing. (`csv-unfamiliar-headers`)
@@ -19,7 +20,7 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [ ] **preview-escaping** The new-tab preview writes the handle into HTML unescaped, so a handle or shared event file can break the page or run script.
 - [ ] **event-import** Importing event JSON skips the migration for old versions and barely checks the contents.
 - [ ] **clamp-size** `clampElementToBounds` limits width and height using the position before clamping, so elements off the edge shrink to 20px.
-- [ ] **last-saved** "Last saved" never changes, because the save time is not put back into state.
+- [ ] **last-saved** "Last saved" never changes, because the save time is not put back into state. Show the last successful save, or "Not saved" after a failure, so it cannot contradict the save warning.
 - [ ] **field-ids** Two custom fields with the same label get the same id and overwrite each other.
 - [ ] **player-search** Finding one player among 100 means scrolling. Add search and a "missing photo" filter.
 - [ ] [ask] **xlsx** Import .xlsx directly. Needs a new dependency.
