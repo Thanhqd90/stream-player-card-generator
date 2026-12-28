@@ -198,6 +198,7 @@ export default function Home() {
                 <DesignSetup
                   fields={event.fields}
                   template={event.template}
+                  fonts={event.fonts}
                   onApply={updateEvent}
                 />
                 <EventImportExport

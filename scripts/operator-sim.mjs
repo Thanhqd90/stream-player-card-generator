@@ -405,6 +405,69 @@ async function sampleTextCovered(browser) {
   });
 }
 
+// The operator copies the look of the design while drawing, and sees it at once.
+async function boxStyles(browser, fx) {
+  await mustRun("design-box-style", async () => {
+    const page = await open(browser);
+    await page.getByRole("button", { name: /Setup/ }).click();
+    await page.setInputFiles("#design-file", fx.file("background.png"));
+    const canvas = page.getByTestId("design-canvas");
+    await canvas.waitFor();
+    const draw = async (x1, y1, x2, y2) => {
+      const box = await canvas.boundingBox();
+      await page.mouse.move(box.x + box.width * x1, box.y + box.height * y1);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * x2, box.y + box.height * y2, { steps: 4 });
+      await page.mouse.up();
+    };
+    await draw(0.25, 0.5, 0.75, 0.6);
+    await page.getByLabel("Font of box 1").selectOption("Georgia", { timeout: 2000 });
+    await page.getByRole("button", { name: "Bold in box 1" }).click();
+    await page.getByRole("button", { name: "Italic in box 1" }).click();
+    await page.getByLabel("Alignment of box 1").selectOption("center");
+    await draw(0.1, 0.1, 0.5, 0.4);
+    await page.getByLabel("Field for box 2").selectOption({ label: "Player Photo" });
+    await page.getByLabel("Rounded corners of box 2").fill("10");
+    // Ctrl+Z while typing a number undoes the typing, not a box.
+    await page.getByLabel("Border of box 2").fill("40");
+    await page.keyboard.press("Control+z");
+    const boxesAfterTyping = await page.getByRole("button", { name: /Delete box/ }).count();
+    await page.getByLabel("Border of box 2").fill("4", { timeout: 2000 });
+    // Two text boxes with different fonts: the next one takes the font chosen last.
+    await draw(0.6, 0.8, 0.9, 0.85);
+    await page.getByLabel("Font of box 3").selectOption("Verdana");
+    await page.getByLabel("Font of box 1").selectOption("Tahoma");
+    await page.getByLabel("Font of box 1").selectOption("Georgia");
+    await page.getByRole("button", { name: "Delete box 3" }).click();
+    await draw(0.6, 0.8, 0.9, 0.85);
+    const lastChosen = await page.getByLabel("Font of box 3").inputValue();
+    await page.getByRole("button", { name: "Delete box 3" }).click();
+    // A box drawn later starts with the same font.
+    await draw(0.25, 0.7, 0.75, 0.75);
+    await page.getByLabel("Field for box 3").selectOption({ label: "Location" });
+    const sample = await canvas.getByText("Handle", { exact: true }).evaluate((el) => {
+      const style = getComputedStyle(el);
+      return `${style.fontFamily} ${style.fontStyle} ${style.fontWeight} ${style.textAlign}`;
+    });
+    // Ctrl+Z right after a style control still takes back the last box only.
+    await draw(0.6, 0.1, 0.9, 0.2);
+    await page.getByLabel("Cover what is under box 4").click();
+    await page.keyboard.press("Control+z");
+    const boxes = await page.getByRole("button", { name: /Delete box/ }).count();
+    await page.getByRole("button", { name: "Create template" }).click();
+    await canvas.waitFor({ state: "detached" });
+    const [handle, photo, location] = (await stored(page)).template.elements;
+    const font = (e) => `${e.fontFamily} ${e.fontStyle} ${e.fontWeight} ${e.textAlign}`;
+    // The photo box is 640x600, so 10% is about 60.
+    const rounded = Math.abs(photo.borderRadius - 60) <= 3 && photo.borderWidth === 4;
+    goal("design-box-style", sample === "Georgia italic 400 center" && font(handle) === sample &&
+      font(location) === "Georgia italic 700 left" && rounded && boxes === 3 &&
+      boxesAfterTyping === 2 && lastChosen === "Georgia",
+      `shown: ${sample}, saved: ${font(handle)}, next box: ${font(location)}, photo corners ${photo.borderRadius} border ${photo.borderWidth}, boxes after Ctrl+Z: ${boxesAfterTyping}/2 and ${boxes}/3`);
+    await page.context().close();
+  });
+}
+
 async function zipMatchesPreview(browser, fx) {
   await mustRun("zip-matches-single-export", async () => {
     const first = await open(browser);
@@ -526,7 +589,7 @@ try {
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
   await Promise.all([spreadsheets(browser, fx), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
-    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), zipMatchesPreview(browser, fx)]);
+    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), zipMatchesPreview(browser, fx)]);
 } catch (error) {
   broke = true;
   console.error("SIMULATION BROKE:", error);

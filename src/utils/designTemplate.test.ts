@@ -68,6 +68,30 @@ test("a new field never takes the id of another field", () => {
   expect(result.fields.map((field) => field.id)).toEqual(["team", "team_2"]);
 });
 
+test("the style chosen for a box is used, with sensible defaults", () => {
+  const [plain, styled, photo, long] = applyDesign(fields, template, design, [
+    box({ fieldId: "handle" }),
+    box({
+      fieldId: "location",
+      fontFamily: "Georgia",
+      isBold: false,
+      isItalic: true,
+      textAlign: "center",
+    }),
+    box({ fieldId: "playerPhoto", height: 300, cornerPercent: 10, borderWidth: 4 }),
+    box({ fieldId: "funFact" }),
+  ]).template.elements;
+  expect(plain).toMatchObject({ fontFamily: "Arial", fontWeight: "700", textAlign: "left" });
+  expect(styled).toMatchObject({
+    fontFamily: "Georgia",
+    fontWeight: "400",
+    fontStyle: "italic",
+    textAlign: "center",
+  });
+  expect(photo).toMatchObject({ borderRadius: 30, borderWidth: 4 });
+  expect(long.fontWeight).toBe("400");
+});
+
 test("long text fits three lines, and stays readable in a tall box", () => {
   const sizeFor = (height: number) => {
     const { elements } = applyDesign(

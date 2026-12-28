@@ -16,6 +16,16 @@ export interface DesignBox {
   type: "text" | "textarea" | "image";
   /** Text color that is readable on this part of the design. */
   color: string;
+  fontFamily?: string;
+  /** Missing means bold for short text and normal for long text. */
+  isBold?: boolean;
+  isItalic?: boolean;
+  textAlign?: "left" | "center" | "right";
+  /** Photo corners, as a percentage of the shorter side. 50 makes a circle. */
+  cornerPercent?: number;
+  /** Photo border, in card pixels. */
+  borderWidth?: number;
+  borderColor?: string;
 }
 
 export interface Design {
@@ -29,7 +39,10 @@ const clamp = (value: number, min: number, max: number) =>
 
 const normalizeLabel = (label: string) => label.trim().toLowerCase();
 
-function createElement(
+export const isBoldByDefault = (type: FieldDefinition["type"]) =>
+  type !== "textarea";
+
+export function createDesignElement(
   box: DesignBox,
   field: FieldDefinition,
   zIndex: number,
@@ -43,6 +56,17 @@ function createElement(
       ? clamp(Math.round(Math.min(box.height / 4.5, cardWidth * 0.038)), 12, 90)
       : clamp(Math.round(box.height * 0.6), 10, 200);
 
+  const photoStyle: Partial<TemplateElement> =
+    type === "image"
+      ? {
+          borderRadius: Math.round(
+            (Math.min(box.width, box.height) * (box.cornerPercent ?? 0)) / 100,
+          ),
+          borderWidth: box.borderWidth ?? 0,
+          borderColor: box.borderColor ?? "#000000",
+        }
+      : {};
+
   return {
     id: `${field.id}-design-${box.id}`,
     fieldId: field.id,
@@ -54,12 +78,14 @@ function createElement(
     visible: true,
     zIndex,
     fontSize,
-    fontFamily: "Arial",
-    fontWeight: type === "text" ? "bold" : "400",
+    fontFamily: box.fontFamily ?? "Arial",
+    fontWeight: (box.isBold ?? isBoldByDefault(type)) ? "700" : "400",
+    fontStyle: box.isItalic ? "italic" : "normal",
     color: box.color,
-    textAlign: "left",
+    textAlign: box.textAlign ?? "left",
     lineHeight: type === "text" ? box.height / fontSize : 1.3,
     objectFit: "cover",
+    ...photoStyle,
   };
 }
 
@@ -88,7 +114,7 @@ export function applyDesign(
       nextFields.push(field);
     }
     return clampElementToBounds(
-      createElement(box, field, index + 1, design.width),
+      createDesignElement(box, field, index + 1, design.width),
       design.width,
       design.height,
     );

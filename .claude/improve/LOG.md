@@ -129,3 +129,15 @@ Three single cycles requested by the user: the three goals that still fail.
 - **Review:** approved. Follow-up: `background-retry`.
 - **For you to decide:** nothing. Backgrounds uploaded there before this fix stay at 1200px until they are uploaded again.
 - **Run ended.** All 22 goals pass. Nothing was pushed or merged.
+
+## Run 2026-12-28, afternoon
+
+A single cycle requested by the user.
+
+### Cycle 1, 15:21: design-box-style
+- **Operator notices:** while drawing, each text box has a font, bold, italic and alignment, and each photo box has rounded corners and a border. The design shows a live sample drawn by the same code as the card. New boxes start with the font chosen last.
+- **Tried on the user's real design:** font style, photo corners and border now match closely. What differs is text size and bold on the smaller lines.
+- **Simulation:** 22/23 to 23/23 (new goal `design-box-style`, which failed before).
+- **Review:** changes requested, then approved. Fixed: Ctrl+Z while typing in the border field deleted a box. Follow-ups: `design-text-size`, `design-undo-styles`, `fonts-not-loaded`.
+- **For you to decide:** nothing.
+- **Run ended.** Not pushed or merged.
