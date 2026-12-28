@@ -30,7 +30,9 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [ ] **zip-progress** Exporting 100 cards takes about 20 seconds with no progress shown, and leaving the Players tab and coming back allows a second export to start. Show "37 of 100" and block double exports.
 - [ ] **zip-broken-art** If the logo or another template image is broken, every card fails and the message blames 100 player photos. Name the template art instead and keep the list short.
 - [ ] **zip-name-case** `Ace.png` and `ace.png` can both be in the ZIP and overwrite each other when extracted on Windows. Ignore case in `dedupeFileName`.
-- [ ] **design-export-load** Measure the time, memory and file size of a 100-player ZIP with a design-sized card (up to 2400px, exported at 2x) and photos. Offer a smaller export size if it is too heavy.
+- [x] **design-export-load** Measured on 2026-12-27, see the log. It works; the two items below would make it lighter.
+- [ ] **export-size** Cards are always exported at twice the design size, so a 1080 × 2048 design gives 2160 × 4096 files of 3 to 5MB. Offer "same size as the design" as well.
+- [ ] **zip-memory** A 100-card ZIP needs about 1GB of memory, because every card is kept as base64 text. Add the cards to the ZIP as binary blobs instead.
 - [ ] **second-photo-field** Bulk photo import only fills the first photo field. A new photo field drawn on a design stays empty. Suggest the existing field, or let the operator choose the target.
 - [ ] **design-dialog-keys** Move focus into the drawing dialog, keep it there, and let Escape cancel. Ctrl+Z does nothing right after using the cover checkbox or color picker: only text inputs should be skipped.
 - [ ] **design-cover-color** "No field, only cover" takes the color from inside the box, so a box tight around a sample logo is filled with the logo's color. Let the operator pick a color from the design. Also handle photo frames thicker than the 1% margin, and transparent backgrounds.

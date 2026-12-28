@@ -80,3 +80,10 @@ Two single cycles requested by the user.
 - **Operator notices:** nothing. Simulation 16/19 before and after.
 - **Review:** approved. Follow-ups: `tool-security-updates`, `agents-file`.
 - **For you to decide:** nothing.
+
+### Cycle 2, 21:58: design-export-load
+- A measurement only: no app code changed, so there was no review.
+- **Result:** 100 cards of 1080 × 2048 with a photo each export in 27 seconds. All 100 were in the ZIP, and the first and last had the right size. Peak memory about 1GB, ZIP 502MB.
+- The test photos were random noise, the worst case for file size. A card made from the user's real design was 3.4MB, so expect roughly 300 to 350MB.
+- **Follow-ups:** `export-size`, `zip-memory`. `zip-progress` matters more now: 27 seconds pass without any sign of progress.
+- **Run ended.**
