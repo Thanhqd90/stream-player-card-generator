@@ -72,8 +72,10 @@ async function makeFixtures() {
     .png({ compressionLevel: 1 }).toFile(file("background.png"));
   if ((await stat(file("background.png"))).size <= 5 * 1024 * 1024)
     throw new Error("background fixture must be larger than 5MB");
-  await sharp({ create: { width: 600, height: 600, channels: 4,
-    background: { r: 0, g: 0, b: 0, alpha: 0 } } }).png().toFile(file("Player7.png"));
+  // A cut-out: a detailed round subject on a transparent background.
+  const mask = Buffer.from('<svg width="1500" height="1500"><circle cx="750" cy="750" r="600"/></svg>');
+  await sharp(photos[6]).resize(1500, 1500).ensureAlpha()
+    .composite([{ input: mask, blend: "dest-in" }]).png({ compressionLevel: 1 }).toFile(file("Player7.png"));
   return { file, photos };
 }
 
@@ -257,8 +259,23 @@ async function designAssets(browser, fx) {
     const named = await page.getByText("Player8", { exact: true }).count();
     goal("missing-photos-listed", missing.startsWith("99 of 100") && named >= 2, missing);
     const src = (await stored(page)).players[6].values.playerPhoto;
-    const mime = src.slice(0, 20);
-    goal("transparent-photo-kept", !mime.startsWith("data:image/jpeg"), `stored as ${mime.split(";")[0]}`);
+    // The corner must stay see-through and the subject solid.
+    const describe = async (dataUrl) => {
+      const bytes = Buffer.from(dataUrl.split(",")[1], "base64");
+      const { data, info } = await sharp(bytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      const alpha = (x, y) => data[(Math.floor(y * info.height) * info.width + Math.floor(x * info.width)) * 4 + 3];
+      return { ok: alpha(0.01, 0.01) === 0 && alpha(0.5, 0.5) === 255,
+        text: `${dataUrl.split(";")[0].slice(5)}, corner alpha ${alpha(0.01, 0.01)}, ${Math.round(bytes.length / 1024)}KB` };
+    };
+    const bulk = await describe(src);
+    // The player form sends the photo through the crop dialog as well.
+    await page.setInputFiles("#playerPhoto", fx.file("Player7.png"));
+    await page.getByRole("button", { name: "Apply Crop" }).click();
+    await page.getByRole("button", { name: "Edit Crop" }).waitFor();
+    await page.locator("#handle").fill("Cut Out");
+    await page.getByRole("button", { name: "Add Player" }).click();
+    const cropped = await describe((await stored(page)).players.at(-1).values.playerPhoto);
+    goal("transparent-photo-kept", bulk.ok && cropped.ok, `bulk upload: ${bulk.text}; crop dialog: ${cropped.text}`);
     await page.context().close();
   });
 }

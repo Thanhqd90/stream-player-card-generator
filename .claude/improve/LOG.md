@@ -116,3 +116,9 @@ Three single cycles requested by the user: the three goals that still fail.
 - **Simulation:** 18/22 to 20/22 (`photos-match-filenames`, new goal `missing-photos-listed`). The photo upload there now also includes an unreadable HEIC file.
 - **Review:** changes requested, then approved. Fixed: an unreadable `Alex.heic` kept `Alex.jpg` from being used. Follow-up: `photo-help`.
 - **For you to decide:** nothing.
+
+### Cycle 2, 07:10: transparency
+- **Operator notices:** cut-out photos and logos keep their transparent background, from the bulk upload and from the crop dialog. File sizes stay about the same (141KB, was 135KB as JPEG).
+- **Simulation:** 20/22 to 21/22. `transparent-photo-kept` is stricter now: it checks real pixels, for both ways to add a photo.
+- **Review:** approved. Follow-up: `transparency-safari`.
+- **For you to decide:** nothing. Cut-outs imported before this fix need to be uploaded again.

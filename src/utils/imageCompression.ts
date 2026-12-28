@@ -1,3 +1,26 @@
+function hasTransparency(canvas: HTMLCanvasElement): boolean {
+  const { data } = canvas
+    .getContext("2d")!
+    .getImageData(0, 0, canvas.width, canvas.height);
+  // Slightly below 255, because resizing can soften the edge of a solid image.
+  for (let i = 3; i < data.length; i += 4) if (data[i] < 250) return true;
+  return false;
+}
+
+/**
+ * Encode a canvas for storage. JPEG has no transparency and would turn a
+ * cut-out's background black, so those are stored as WebP. Browsers that
+ * cannot write WebP fall back to PNG, which keeps the transparency too.
+ */
+export function canvasToDataUrl(
+  canvas: HTMLCanvasElement,
+  quality: number,
+): string {
+  return hasTransparency(canvas)
+    ? canvas.toDataURL("image/webp", Math.max(quality, 0.85))
+    : canvas.toDataURL("image/jpeg", quality);
+}
+
 /**
  * Compress an image data URL to reduce file size for storage
  * Uses canvas to re-encode the image at a lower quality
@@ -45,7 +68,7 @@ export async function compressImageDataUrl(
         ctx.drawImage(img, 0, 0, width, height);
 
         // Convert back to data URL with reduced quality
-        const compressedDataUrl = canvas.toDataURL("image/jpeg", quality);
+        const compressedDataUrl = canvasToDataUrl(canvas, quality);
         resolve(compressedDataUrl);
       } catch (error) {
         reject(error);
