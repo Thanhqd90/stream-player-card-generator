@@ -1,4 +1,6 @@
-import React, { useState, useRef } from "react";
+import React, { createRef, useState, useRef } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
 import JSZip from "jszip";
 import { saveAs } from "file-saver";
 import { Player } from "../types/player";
@@ -19,40 +21,6 @@ interface ExportButtonsProps {
   template: CardTemplate;
   event: SavedEvent;
 }
-
-const getColorWithOpacity = (color?: string, opacity?: number) => {
-  if (!color) return "transparent";
-  const alpha = opacity ?? 1;
-  const rgbaMatch = color.match(
-    /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/,
-  );
-  const hexMatch = color.match(/^#([A-Fa-f0-9]{3}|[A-Fa-f0-9]{6})$/);
-
-  if (rgbaMatch) {
-    const [, r, g, b] = rgbaMatch;
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-  }
-
-  if (alpha >= 1) return color;
-  if (!hexMatch) return color;
-
-  const clean = hexMatch[1];
-  let r = 0;
-  let g = 0;
-  let b = 0;
-
-  if (clean.length === 6) {
-    r = parseInt(clean.slice(0, 2), 16);
-    g = parseInt(clean.slice(2, 4), 16);
-    b = parseInt(clean.slice(4, 6), 16);
-  } else {
-    r = parseInt(clean[0] + clean[0], 16);
-    g = parseInt(clean[1] + clean[1], 16);
-    b = parseInt(clean[2] + clean[2], 16);
-  }
-
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-};
 
 const ExportButtons: React.FC<ExportButtonsProps> = ({
   selectedPlayer,
@@ -162,183 +130,68 @@ const ExportButtons: React.FC<ExportButtonsProps> = ({
     }
 
     setIsExportingAll(true);
+
+    // Render each card off screen with the same component as the preview, so
+    // both always look alike. Its own root keeps the export going if the user
+    // switches tabs. The offset is on the container because html-to-image
+    // renders blank when the captured element itself is positioned off screen.
+    const container = document.createElement("div");
+    container.className = themeClasses.panel;
+    container.style.cssText =
+      "position: fixed; left: -10000px; top: -10000px; pointer-events: none;";
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
     try {
       const zip = new JSZip();
       const usedFileNames = new Set<string>();
-
-      // Create hidden cards for export using React components
-      // `container` is the off-screen-positioned wrapper (kept for cleanup);
-      // `cardDiv` is the actual card content, one level in from the offset
-      // element. html-to-image renders blank when the captured element
-      // itself has position:absolute/fixed with a large negative offset, so
-      // we must capture cardDiv, not container.
-      const cardElements: { container: HTMLElement; cardDiv: HTMLElement }[] = [];
+      const failedHandles: string[] = [];
 
       for (const player of players) {
-        // Create a container for the React component
-        const container = document.createElement("div");
-        container.style.position = "absolute";
-        container.style.left = "-9999px";
-        container.style.top = "-9999px";
-        container.style.width = `${template.width}px`;
-        container.style.height = `${template.height}px`;
-        container.style.pointerEvents = "none";
-
-        // Use React to render the PlayerCard component
-        const root = document.createElement("div");
-        root.style.width = `${template.width}px`;
-        root.style.height = `${template.height}px`;
-
-        // We'll render the card content directly since we can't easily use ReactDOM in this context
-        // This is a compromise for client-side only functionality
-        const cardDiv = document.createElement("div");
-        cardDiv.style.color = "white";
-        cardDiv.style.borderRadius = "8px";
-        cardDiv.style.boxShadow = "0 25px 50px -12px rgba(0, 0, 0, 0.25)";
-        cardDiv.style.overflow = "hidden";
-        cardDiv.style.width = `${template.width}px`;
-        cardDiv.style.height = `${template.height}px`;
-        cardDiv.style.fontFamily = "system-ui, -apple-system, sans-serif";
-        cardDiv.style.position = "relative";
-        cardDiv.style.backgroundSize = "cover";
-        cardDiv.style.backgroundPosition = "center";
-
-        // Set background separately to handle data URLs properly
-        if (template.backgroundImage) {
-          cardDiv.style.backgroundImage = `url(${template.backgroundImage})`;
-        } else if (template.backgroundColor) {
-          cardDiv.style.backgroundImage = template.backgroundColor;
-        } else {
-          cardDiv.style.background =
-            "linear-gradient(to bottom right, #111827, #1f2937)";
-        }
-
-        const innerHtml = `
-            ${template.elements
-              .filter((el) => el.visible !== false)
-              .map((el) => {
-                const value = el.fieldId ? player.values[el.fieldId] || "" : "";
-                let displayText = value;
-
-                // Handle static text elements
-                if (!el.fieldId) {
-                  if (el.id.includes("location")) displayText = "Location";
-                  else if (el.id.includes("achievements"))
-                    displayText = "Achievements";
-                  else if (el.id.includes("funfact")) displayText = "Fun Fact";
-                }
-
-                const borderRadius =
-                  el.type === "shape" && el.shapeType === "ellipse"
-                    ? "50%"
-                    : `${el.borderRadius || 0}px`;
-
-                if (el.type === "image" && value) {
-                  return `<img src="${value}" crossorigin="anonymous" style="
-                    position: absolute;
-                    left: ${el.x}px;
-                    top: ${el.y}px;
-                    width: ${el.width}px;
-                    height: ${el.height}px;
-                    border-radius: ${borderRadius};
-                    object-fit: cover;
-                  " />`;
-                }
-
-                if (el.type === "shape") {
-                  return `<div style="
-                    position: absolute;
-                    left: ${el.x}px;
-                    top: ${el.y}px;
-                    width: ${el.width}px;
-                    height: ${el.height}px;
-                    background-color: ${getColorWithOpacity(
-                      el.backgroundColor,
-                      el.backgroundOpacity,
-                    )};
-                    border: ${el.borderWidth || 0}px solid ${el.borderColor || "transparent"};
-                    border-radius: ${borderRadius};
-                  "></div>`;
-                }
-
-                return `<div style="
-                  position: absolute;
-                  left: ${el.x}px;
-                  top: ${el.y}px;
-                  width: ${el.width}px;
-                  height: ${el.height}px;
-                  font-size: ${el.fontSize || 16}px;
-                  color: ${el.color || "#000000"};
-                  background-color: ${getColorWithOpacity(
-                    el.backgroundColor,
-                    el.backgroundOpacity,
-                  )};
-                  border: ${el.borderWidth || 0}px solid ${el.borderColor || "transparent"};
-                  border-radius: ${borderRadius};
-                  padding: ${el.padding || 0}px;
-                  font-weight: ${el.fontWeight || "normal"};
-                  text-align: ${el.textAlign || "left"};
-                  line-height: ${el.lineHeight || 1.2};
-                  font-family: ${el.fontFamily || "inherit"};
-                  white-space: ${el.type === "textarea" ? "pre-line" : "normal"};
-                  display: flex;
-                  align-items: ${el.type === "image" ? "center" : "flex-start"};
-                  justify-content: ${
-                    el.textAlign === "center"
-                      ? "center"
-                      : el.textAlign === "right"
-                        ? "flex-end"
-                        : "flex-start"
-                  };
-                ">${displayText.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</div>`;
-              })
-              .join("")}
-        `;
-
-        cardDiv.innerHTML = innerHtml;
-        root.appendChild(cardDiv);
-        container.appendChild(root);
-        document.body.appendChild(container);
-        cardElements.push({ container, cardDiv });
-      }
-
-      // Generate PNGs and add to ZIP
-      for (let i = 0; i < players.length; i++) {
-        const player = players[i];
-        const { cardDiv } = cardElements[i];
-
+        const handle = player.values.handle || "player";
         try {
-          // Ensure the card is fully rendered before converting to PNG
-          await new Promise((resolve) => setTimeout(resolve, 100));
-          const dataUrl = await exportCardAsPngDataUrl(cardDiv, template);
-          const base64Data = dataUrl.split(",")[1];
+          const card = createRef<HTMLDivElement>();
+          flushSync(() =>
+            root.render(
+              <PlayerCard
+                key={player.id}
+                ref={card}
+                player={player}
+                template={template}
+              />,
+            ),
+          );
+          if (!card.current) throw new Error("Card did not render");
+
+          const dataUrl = await exportCardAsPngDataUrl(card.current, template);
           const fileName = dedupeFileName(
-            generatePlayerCardFileName(player.values.handle || "player"),
+            generatePlayerCardFileName(handle),
             usedFileNames,
           );
-
-          zip.file(fileName, base64Data, { base64: true });
+          zip.file(fileName, dataUrl.split(",")[1], { base64: true });
         } catch (error) {
-          console.error(
-            `Failed to export card for ${player.values.handle || "player"}:`,
-            error,
-          );
+          failedHandles.push(handle);
+          console.error(`Failed to export card for ${handle}:`, error);
         }
       }
 
-      // Clean up temporary elements
-      cardElements.forEach(({ container }) => {
-        document.body.removeChild(container);
-      });
-
-      // Generate and download ZIP
-      const zipBlob = await zip.generateAsync({ type: "blob" });
-      saveAs(zipBlob, generateZipFileName(event));
+      const exportedCount = players.length - failedHandles.length;
+      if (exportedCount > 0) {
+        const zipBlob = await zip.generateAsync({ type: "blob" });
+        saveAs(zipBlob, generateZipFileName(event));
+      }
+      if (failedHandles.length > 0) {
+        alert(
+          `${exportedCount} of ${players.length} cards were exported. These cards are missing: ${failedHandles.join(", ")}.\n\nCheck the photo of each of these players, then export again.`,
+        );
+      }
     } catch (error) {
       alert(
         `Export failed: ${error instanceof Error ? error.message : "Unknown error"}`,
       );
     } finally {
+      root.unmount();
+      container.remove();
       setIsExportingAll(false);
     }
   };

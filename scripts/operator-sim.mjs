@@ -229,23 +229,35 @@ async function designAssets(browser, fx) {
   });
 }
 
-async function zipMatchesPreview(browser) {
+async function zipMatchesPreview(browser, fx) {
   await mustRun("zip-matches-single-export", async () => {
     const first = await open(browser);
     const event = await stored(first);
     await first.context().close();
     // Start from an event saved by an older version, in localStorage.
+    // A realistic card: photo, background art, a logo and overlapping layers.
+    const dataUrl = async (width, height) => `data:image/jpeg;base64,${(await sharp(fx.photos[0])
+      .resize(width, height).jpeg().toBuffer()).toString("base64")}`;
+    const photo = await dataUrl(400, 300);
+    event.template.backgroundImage = await dataUrl(500, 700);
     event.players = Array.from({ length: ZIP_COUNT }, (_, i) => ({
-        id: `p${i}`, values: { handle: `Player${i + 1}`, seed: String(i + 1), location: "Seattle" },
+        id: `p${i}`, values: { handle: `Player${i + 1}`, seed: String(i + 1), location: "Seattle", playerPhoto: photo },
       }));
+    event.players.push({ id: "broken", values: { handle: "Broken Photo", playerPhoto: "data:image/png;base64,AAAA" } });
       event.selectedPlayerId = "p0";
       Object.assign(event.template.elements[0], {
         textTransform: "uppercase", fontStyle: "italic", letterSpacing: 4, opacity: 0.6,
       });
+    const box = { type: "shape", fieldId: "", visible: true, width: 120, height: 60 };
+    event.template.elements.unshift(
+      { ...box, id: "front", x: 300, y: 500, zIndex: 5, backgroundColor: "#ff0000", borderWidth: 4, borderStyle: "dashed", borderColor: "#ffffff" });
+    event.template.elements.push(
+      { ...box, id: "behind", x: 330, y: 520, zIndex: 1, backgroundColor: "#00ff00" },
+      { ...box, id: "logo", type: "image", x: 40, y: 600, zIndex: 2, staticImageSrc: photo, objectFit: "contain" });
     const page = await open(browser, ([k, v]) => localStorage.setItem(k, v),
       [KEY, JSON.stringify(event)]);
     const migrated = (await stored(page)).players.length;
-    goal("old-save-still-opens", migrated === ZIP_COUNT, `${migrated}/${ZIP_COUNT} players from an older version`);
+    goal("old-save-still-opens", migrated === event.players.length, `${migrated}/${event.players.length} players from an older version`);
     const download = async (name) => {
       const [d] = await Promise.all([
         page.waitForEvent("download", { timeout: 60000 }),
@@ -260,6 +272,9 @@ async function zipMatchesPreview(browser) {
     const names = Object.keys(zip.files);
     goal("zip-has-every-card", names.length === ZIP_COUNT,
       `${names.length}/${ZIP_COUNT} files, about ${Math.round((perCard * COUNT) / 1000)}s for ${COUNT} cards`);
+    for (let i = 0; i < 20 && !page.dialogs.length; i++) await page.waitForTimeout(100);
+    goal("zip-names-failed-cards", page.dialogs.some((d) => d.includes("Broken Photo")),
+      page.dialogs[0]?.replace(/\s+/g, " ") ?? "a card is missing from the ZIP with no message");
     const zipped = await zip.file("Player1.png").async("nodebuffer");
     await writeFile(path.join(DIR, "single.png"), single);
     await writeFile(path.join(DIR, "zipped.png"), zipped);
@@ -294,7 +309,7 @@ try {
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
   await Promise.all([spreadsheets(browser, fx), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
-    designAssets(browser, fx), zipMatchesPreview(browser)]);
+    designAssets(browser, fx), zipMatchesPreview(browser, fx)]);
 } catch (error) {
   broke = true;
   console.error("SIMULATION BROKE:", error);

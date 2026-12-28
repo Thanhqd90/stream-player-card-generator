@@ -28,3 +28,10 @@ At most 6 cycles, 45 minutes apart.
 - **Simulation:** 5/11 to 6/12 (new goal `unsaved-close-asks`, which failed before the fix). The simulation now records close prompts by type, because they have no text.
 - **Review:** approved. Follow-up: `unsubmitted-form`.
 - **For you to decide:** nothing.
+
+### Cycle 4, 2026-12-27 21:32: zip-renderer
+- Started early at the user's request.
+- **Operator notices:** cards in the ZIP look exactly like the preview, including layers, opacity, text styling, logos and image fit. Cards that could not be exported are listed by player.
+- **Simulation:** 6/12 to 8/13. The test card is now more realistic (photo, background, logo, layers), which raised the measured difference to 5.90% before the fix; it is 0.00% after. New goal `zip-names-failed-cards`, which failed before the fix.
+- **Review:** approved. Follow-ups: `zip-progress`, `zip-broken-art`, `zip-name-case`.
+- **For you to decide:** `fields-from-design` and `fields-from-spreadsheet`, the idea you added: which file type do the designs come in, and should the spreadsheet be able to create fields too?
