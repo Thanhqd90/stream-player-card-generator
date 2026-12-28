@@ -245,7 +245,11 @@ async function designAssets(browser, fx) {
       await page.waitForTimeout(100);
     }
     const ok = await page.getByRole("button", { name: "Change Background" }).count();
-    goal("large-background-accepted", ok, page.dialogs[0] ?? "accepted");
+    // Accepted is not enough: the art must keep its size, or the card is blurry.
+    const art = ok && (await stored(page)).template.backgroundImage;
+    const meta = art ? await sharp(Buffer.from(art.split(",")[1], "base64")).metadata() : null;
+    goal("large-background-accepted", meta?.width === 1600 && meta?.height === 2000,
+      page.dialogs[0] ?? `1600x2000 art stored as ${meta?.width}x${meta?.height}, ${Math.round((art.length * 0.75) / 1024)}KB`);
     await page.context().close();
   });
   await mustRun("transparent-photo-kept", async () => {

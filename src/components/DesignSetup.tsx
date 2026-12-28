@@ -9,9 +9,9 @@ import {
   readableOn,
 } from "../utils/designCover";
 import { applyDesign, Design, DesignBox } from "../utils/designTemplate";
+import { MAX_CARD_SIDE } from "../utils/templateSize";
 import { themeClasses } from "../utils/themeClasses";
 
-const MAX_CARD_SIDE = 2400;
 const MIN_BOX_SIZE = 20;
 const NO_FIELD = "no-field";
 

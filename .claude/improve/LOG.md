@@ -122,3 +122,10 @@ Three single cycles requested by the user: the three goals that still fail.
 - **Simulation:** 20/22 to 21/22. `transparent-photo-kept` is stricter now: it checks real pixels, for both ways to add a photo.
 - **Review:** approved. Follow-up: `transparency-safari`.
 - **For you to decide:** nothing. Cut-outs imported before this fix need to be uploaded again.
+
+### Cycle 3, 07:20: large-art
+- **Operator notices:** the Card Background upload has no 5MB limit any more, and keeps art sharp up to 2400px (was shrunk to 1200px).
+- **Simulation:** 21/22 to 22/22. `large-background-accepted` is stricter now: the art must keep its full size.
+- **Review:** approved. Follow-up: `background-retry`.
+- **For you to decide:** nothing. Backgrounds uploaded there before this fix stay at 1200px until they are uploaded again.
+- **Run ended.** All 22 goals pass. Nothing was pushed or merged.
