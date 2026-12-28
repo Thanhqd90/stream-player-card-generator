@@ -416,8 +416,33 @@ async function zipMatchesPreview(browser, fx) {
       return readFile(await d.path());
     };
     const single = await download(/Export Current Card/);
+    // While the ZIP is made, note what the button says, then leave the tab and come back.
+    await page.evaluate(() => {
+      window.progressTexts = new Set();
+      setInterval(() => document.querySelectorAll("button").forEach((b) => {
+        if (/^Exporting \d+ of \d+/.test(b.textContent)) window.progressTexts.add(b.textContent);
+      }), 20);
+    });
     const started = Date.now();
-    const zip = await JSZip.loadAsync(await download(/Export All Cards/));
+    const zipping = download(/Export All Cards/);
+    zipping.catch(() => {}); // Reported where it is awaited below.
+    await page.getByRole("button", { name: /^Exporting/ }).waitFor();
+    // Inside the page, because the small export here can end before two real clicks do.
+    const afterSwitch = await page.evaluate(async () => {
+      const find = (text) => [...document.querySelectorAll("button")].find((b) => text.test(b.textContent));
+      const tick = () => new Promise((r) => setTimeout(r, 0));
+      find(/Setup/).click();
+      await tick();
+      const left = !find(/Export Current Card/);
+      find(/Players & Export/).click();
+      await tick();
+      const button = find(/Export All Cards|^Exporting|^Creating/);
+      return { left, text: button.textContent, enabled: !button.disabled };
+    });
+    const zip = await JSZip.loadAsync(await zipping);
+    const steps = await page.evaluate(() => [...window.progressTexts]);
+    goal("zip-shows-progress", steps.length >= 3 && afterSwitch.left && !afterSwitch.enabled,
+      `${steps.length} progress steps seen (${steps.at(-1) ?? "none"}), after leaving the tab and coming back: "${afterSwitch.text}", second export possible: ${afterSwitch.enabled}`);
     const perCard = (Date.now() - started) / ZIP_COUNT;
     const names = Object.keys(zip.files);
     goal("zip-has-every-card", names.length === ZIP_COUNT,

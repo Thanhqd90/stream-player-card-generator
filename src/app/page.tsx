@@ -7,7 +7,7 @@ import PlayerList from "../components/PlayerList";
 import CsvImporter from "../components/CsvImporter";
 import BulkPhotoImporter from "../components/BulkPhotoImporter";
 import EventImportExport from "../components/EventImportExport";
-import ExportButtons from "../components/ExportButtons";
+import ExportButtons, { ZipProgress } from "../components/ExportButtons";
 import FieldManager from "../components/FieldManager";
 import TemplateEditor from "../components/TemplateEditor";
 import BackgroundUploader from "../components/BackgroundUploader";
@@ -46,6 +46,7 @@ export default function Home() {
   } = useEventManager();
 
   const [activeTab, setActiveTab] = useState<TabType>("setup");
+  const [zipProgress, setZipProgress] = useState<ZipProgress | null>(null);
   const [editingPlayer, setEditingPlayer] = useState<string | null>(null);
 
   React.useEffect(() => {
@@ -344,6 +345,8 @@ export default function Home() {
                   players={event.players}
                   template={event.template}
                   event={event}
+                  zipProgress={zipProgress}
+                  onZipProgress={setZipProgress}
                 />
               </div>
             </div>

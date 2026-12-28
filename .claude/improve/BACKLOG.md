@@ -27,7 +27,9 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [ ] **field-ids** Two custom fields with the same label get the same id and overwrite each other.
 - [ ] **player-search** Finding one player among 100 means scrolling. Add search and a "missing photo" filter.
 - [ ] **unsubmitted-form** Text typed into the player form but not yet submitted is lost without a question when the tab closes or another player is selected.
-- [ ] **zip-progress** Exporting 100 cards takes about 20 seconds with no progress shown, and leaving the Players tab and coming back allows a second export to start. Show "37 of 100" and block double exports.
+- [x] **zip-progress** Exporting 100 cards takes about 20 seconds with no progress shown, and leaving the Players tab and coming back allows a second export to start. Show "37 of 100" and block double exports.
+- [ ] **zip-close-asks** Reloading or closing the page while a ZIP is being made loses the export without asking. Ask first, as for unsaved changes.
+- [ ] **zip-cancel** Add a Cancel button to the ZIP export, and show its progress outside the Players tab. Edits made during an export are not in that ZIP; say so.
 - [ ] **zip-broken-art** If the logo or another template image is broken, every card fails and the message blames 100 player photos. Name the template art instead and keep the list short.
 - [ ] **zip-name-case** `Ace.png` and `ace.png` can both be in the ZIP and overwrite each other when extracted on Windows. Ignore case in `dedupeFileName`.
 - [x] **design-export-load** Measured on 2026-12-27, see the log. It works; the two items below would make it lighter.

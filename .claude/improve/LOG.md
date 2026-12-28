@@ -87,3 +87,13 @@ Two single cycles requested by the user.
 - The test photos were random noise, the worst case for file size. A card made from the user's real design was 3.4MB, so expect roughly 300 to 350MB.
 - **Follow-ups:** `export-size`, `zip-memory`. `zip-progress` matters more now: 27 seconds pass without any sign of progress.
 - **Run ended.**
+
+## Run 2026-12-27, night
+
+Two single cycles requested by the user.
+
+### Cycle 1, 23:50: zip-progress
+- **Operator notices:** the ZIP button counts "Exporting 37 of 100...", then says "Creating the ZIP file...". Leaving the tab and coming back shows the running export and no longer allows a second one.
+- **Simulation:** 16/20 to 17/20 (new goal `zip-shows-progress`, which failed before). No other goal changed.
+- **Review:** approved. Follow-ups: `zip-close-asks`, `zip-cancel`.
+- **For you to decide:** nothing.
