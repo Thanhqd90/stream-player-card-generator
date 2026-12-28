@@ -70,3 +70,13 @@ At most 7 cycles (raised from 6 by the user on 2026-12-27), 45 minutes apart.
 - Still failing: `large-background-accepted`, `transparent-photo-kept`, `photos-match-filenames`. All three are in the backlog.
 - Before relying on it at an event: try a full ZIP export with a real design (`design-export-load`), and install the Next.js security update (`security-updates`).
 - Everything is on the local `auto-improve` branch. Nothing was pushed or merged.
+
+## Run 2026-12-27, evening
+
+Two single cycles requested by the user.
+
+### Cycle 1, 21:55: security-updates
+- **Changed:** `next` and `eslint-config-next` 16.2.4 to 16.5.3, `papaparse` 5.5.3 to 5.7.2. This removes their critical and high advisories, including remote code execution on Next.js servers running on Windows.
+- **Operator notices:** nothing. Simulation 16/19 before and after.
+- **Review:** approved. Follow-ups: `tool-security-updates`, `agents-file`.
+- **For you to decide:** nothing.

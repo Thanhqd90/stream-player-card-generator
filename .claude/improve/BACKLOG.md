@@ -18,7 +18,7 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [ ] **background-fit** Art of unknown size is always cropped to cover the card. Offer fit, fill and position controls beside "Match card to image size".
 - [ ] **text-overflow** Long handles are cut off without warning, also in boxes drawn on a design. Offer shrink-to-fit per text element and flag the cards that overflow.
 - [ ] **reimport** Importing a corrected spreadsheet adds 100 duplicates. Offer to update players by handle and keep their photos.
-- [ ] **security-updates** Update `next` and `eslint-config-next` to 16.5.3 and `papaparse` to 5.7.2: npm audit reports a critical advisory in the installed Next.js. Read the upgrade notes first.
+- [x] **security-updates** Update `next` and `eslint-config-next` to 16.5.3 and `papaparse` to 5.7.2: npm audit reports a critical advisory in the installed Next.js. Read the upgrade notes first.
 - [ ] **deleted-player-edit** Deleting the player being edited leaves `editingPlayer` set in `page.tsx`, so saving the form does nothing and loses the entry.
 - [ ] **preview-escaping** The new-tab preview writes the handle into HTML unescaped, so a handle or shared event file can break the page or run script.
 - [ ] **event-import** Importing event JSON skips the migration for old versions and barely checks the contents.
@@ -36,6 +36,8 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [ ] **design-cover-color** "No field, only cover" takes the color from inside the box, so a box tight around a sample logo is filled with the logo's color. Let the operator pick a color from the design. Also handle photo frames thicker than the 1% margin, and transparent backgrounds.
 - [ ] **csv-broken-files** Explain spreadsheets that are not quite right instead of importing garbled players: a title row above the column names, a wrongly guessed separator (commas in the cells of a semicolon file), rows with more cells than the header, and unclosed quotes.
 - [ ] **csv-photo-column** A column such as "Photo" that holds file names becomes a text field. Default it to "Do not import" and point to the bulk photo upload.
+- [ ] **tool-security-updates** npm audit still reports 19 advisories, none in Next.js or Papa Parse. Run `npm audit fix` without `--force`, and update `vitest` to 4.1.12, which fits the installed `@types/node`. Check that nothing else in `package.json` moves.
+- [ ] **agents-file** Next.js 16.5 rewrites its block in `AGENTS.md` when the dev server starts, which would leave uncommitted changes and stop an unattended run. Start it once and commit the result, or turn it off in `next.config.ts`.
 - [ ] **damaged-event** When a saved event is damaged, the operator gets a blank event with no explanation. Say so, and let them download the kept `damaged-event-*` copy.
 - [ ] **two-tabs** With the event open in two tabs, an old tab can overwrite newer work. Warn the operator.
 - [ ] [ask] **xlsx** Import .xlsx directly. Needs a new dependency.
