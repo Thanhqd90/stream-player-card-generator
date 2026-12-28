@@ -39,3 +39,11 @@ At most 6 cycles, 45 minutes apart.
 ### Decisions by the user, 2026-12-27
 - Designs come as PNG. Build the draw-boxes version of `fields-from-design` in the next cycle.
 - The spreadsheet should also be able to create fields. `csv-headers` is now part of `fields-from-spreadsheet`, because both need the same column matching.
+
+### Cycle 5, 2026-12-27 21:39: fields-from-design
+- Started early at the user's request.
+- **Operator notices:** on Setup, upload the card design and draw a box where each piece of information goes. The card takes the size of the image, and each box becomes a field in that place. The preview now shows the whole card at any size.
+- **Simulation:** 8/13 to 12/17 (new goals `fields-from-design`, `design-replace-asks`, `design-undo-is-safe`, `preview-shows-whole-card`). Failing simulation steps now stop after 8 seconds instead of 30.
+- **Tried on a real design from the user** (1080 × 2048), with the sample text covered in a temporary copy: size, positions and text colour were right. It showed that long text came out too small, which is fixed. The image is not in the repository.
+- **Review:** changes requested, then approved. Fixed: Ctrl+Z while drawing reverted the player import behind the dialog, and the preview cropped large cards. Follow-ups: `design-export-load`, `second-photo-field`, `design-dialog-keys`, `design-box-style`.
+- **For you to decide:** `design-sample-text`: can you get designs without sample text?

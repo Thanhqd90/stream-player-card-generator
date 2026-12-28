@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import PlayerCard from "../components/PlayerCard";
+import CardPreview from "../components/CardPreview";
 import DynamicPlayerForm from "../components/DynamicPlayerForm";
 import PlayerList from "../components/PlayerList";
 import CsvImporter from "../components/CsvImporter";
@@ -12,6 +12,7 @@ import FieldManager from "../components/FieldManager";
 import TemplateEditor from "../components/TemplateEditor";
 import BackgroundUploader from "../components/BackgroundUploader";
 import SaveWarning from "../components/SaveWarning";
+import DesignSetup from "../components/DesignSetup";
 import ThemeToggle from "../components/ThemeToggle";
 import { ThemeProvider } from "../contexts/ThemeContext";
 import { themeClasses } from "../utils/themeClasses";
@@ -193,6 +194,11 @@ export default function Home() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               {/* Left Column - Event Management */}
               <div className="space-y-6">
+                <DesignSetup
+                  fields={event.fields}
+                  template={event.template}
+                  onApply={updateEvent}
+                />
                 <EventImportExport
                   event={event}
                   onImportEvent={importEvent}
@@ -304,7 +310,7 @@ export default function Home() {
                   </h3>
                   <div className="flex justify-center">
                     {selectedPlayer ? (
-                      <PlayerCard
+                      <CardPreview
                         player={selectedPlayer}
                         template={event.template}
                       />

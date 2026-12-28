@@ -64,6 +64,8 @@ async function makeFixtures() {
     x = (Math.imul(x, 1103515245) + 12345) & 0x7fffffff;
     noise[i] = x >> 16;
   }
+  // A white panel, 800x200 at (400, 1000), where the designer left room for a name.
+  for (let y = 1000; y < 1200; y++) noise.fill(255, (y * 1600 + 400) * 3, (y * 1600 + 1200) * 3);
   await sharp(noise, { raw: { width: 1600, height: 2000, channels: 3 } })
     .png({ compressionLevel: 1 }).toFile(file("background.png"));
   if ((await stat(file("background.png"))).size <= 5 * 1024 * 1024)
@@ -102,6 +104,7 @@ async function open(browser, init, arg) {
   const context = await browser.newContext({ acceptDownloads: true });
   if (init) await context.addInitScript(init, arg);
   const page = await context.newPage();
+  page.setDefaultTimeout(8000); // A missing element should fail fast, not after 30s.
   page.dialogs = [];
   page.on("dialog", (d) => {
     page.dialogs.push(d.type() === "beforeunload" ? "beforeunload" : d.message());
@@ -229,6 +232,74 @@ async function designAssets(browser, fx) {
   });
 }
 
+// Upload a design of unknown size and draw boxes where the information goes.
+async function fieldsFromDesign(browser, fx) {
+  await mustRun("fields-from-design", async () => {
+    const page = await open(browser);
+    await importCsv(page, fx.file("labels.csv"));
+    await page.getByRole("button", { name: /Setup/ }).click();
+    await page.setInputFiles("#design-file", fx.file("background.png"), { timeout: 3000 });
+    const canvas = page.getByTestId("design-canvas");
+    await canvas.waitFor({ timeout: 10000 });
+    // Fractions of the design, dragged on the scaled-down image.
+    const draw = async (x1, y1, x2, y2) => {
+      const box = await canvas.boundingBox();
+      await page.mouse.move(box.x + box.width * x1, box.y + box.height * y1);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * x2, box.y + box.height * y2, { steps: 4 });
+      await page.mouse.up();
+      return box.width;
+    };
+    // Ctrl+Z while drawing takes back the box, not the player import behind it.
+    await draw(0.3, 0.1, 0.6, 0.2);
+    await page.keyboard.press("Control+z");
+    const boxesLeft = await page.getByRole("button", { name: /Delete box/ }).count();
+    const playersLeft = (await stored(page)).players.length;
+    goal("design-undo-is-safe", boxesLeft === 0 && playersLeft === COUNT,
+      `${boxesLeft} boxes and ${playersLeft}/${COUNT} players left after Ctrl+Z`);
+    const shownWidth = await draw(0.25, 0.5, 0.75, 0.6);
+    await draw(0.1, 0.8, 0.5, 0.85);
+    await page.getByLabel("Name of box 2").fill("Team Name");
+    await page.getByRole("button", { name: "Create template" }).click();
+    await canvas.waitFor({ state: "detached" });
+    const { template, fields } = await stored(page);
+    const handle = template.elements.find((e) => e.fieldId === "handle");
+    const team = fields.find((f) => f.label === "Team Name");
+    const near = (value, expected) => Math.abs(value - expected) <= 1600 / shownWidth + 1;
+    const placed = handle && near(handle.x, 400) && near(handle.y, 1000) &&
+      near(handle.width, 800) && near(handle.height, 200);
+    const sized = template.width === 1600 && template.height === 2000;
+    const sharpArt = template.backgroundImage?.startsWith("data:image/png");
+    const linked = team && template.elements.some((e) => e.fieldId === team.id);
+    goal("fields-from-design", placed && sized && sharpArt && linked && template.elements.length === 2 &&
+      handle.color === "#000000" && !page.dialogs.length,
+      `card ${template.width}x${template.height}, box placed: ${!!placed}, new field: ${!!linked}, sharp art: ${!!sharpArt}, text colour: ${handle?.color}`);
+    // The preview shows the whole card, not a cropped part.
+    await page.getByRole("button", { name: /Players & Export/ }).click();
+    const preview = page.getByTestId("card-preview");
+    await preview.waitFor({ timeout: 2000 }).catch(() => {});
+    await page.waitForTimeout(200);
+    const shown = (await preview.count()) ? await preview.boundingBox() : null;
+    const name = shown && (await preview.getByText(handles[0]).boundingBox());
+    goal("preview-shows-whole-card", shown && Math.abs(shown.width / shown.height - 0.8) < 0.01 &&
+      Math.abs((name.x - shown.x) / shown.width - 0.25) < 0.02,
+      shown ? `preview is ${Math.round(shown.width)}x${Math.round(shown.height)}` : "no scaled preview");
+    await page.getByRole("button", { name: /Setup/ }).click();
+    // A template with real work in it must not be replaced without asking.
+    await page.setInputFiles("#design-file", fx.file("background.png"));
+    await canvas.waitFor({ timeout: 10000 });
+    await draw(0.1, 0.1, 0.5, 0.2);
+    await page.getByRole("button", { name: "Create template" }).click();
+    await canvas.waitFor({ state: "detached" });
+    const replaced = (await stored(page)).template.elements.length;
+    await page.getByRole("button", { name: /Undo/ }).click();
+    const undone = (await stored(page)).template.elements.length;
+    goal("design-replace-asks", page.dialogs.length === 1 && replaced === 1 && undone === 2,
+      `asked: ${page.dialogs.length === 1}, one undo restores the old template: ${undone === 2}`);
+    await page.context().close();
+  });
+}
+
 async function zipMatchesPreview(browser, fx) {
   await mustRun("zip-matches-single-export", async () => {
     const first = await open(browser);
@@ -309,7 +380,7 @@ try {
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
   await Promise.all([spreadsheets(browser, fx), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
-    designAssets(browser, fx), zipMatchesPreview(browser, fx)]);
+    designAssets(browser, fx), fieldsFromDesign(browser, fx), zipMatchesPreview(browser, fx)]);
 } catch (error) {
   broke = true;
   console.error("SIMULATION BROKE:", error);

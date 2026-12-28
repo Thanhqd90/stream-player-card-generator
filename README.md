@@ -87,6 +87,8 @@ src/
 
 ### Event Settings Tab
 
+- **Start from your design**: Upload a card design and draw a box where each piece of information goes. The card takes the size of the image and each box becomes a field
+
 - **Event Name**: Change the event name (used for file naming)
 - **Background Upload**: Upload background images for cards
 - **Event Import/Export**: Save and load complete events as JSON
