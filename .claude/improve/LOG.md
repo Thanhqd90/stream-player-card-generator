@@ -35,3 +35,7 @@ At most 6 cycles, 45 minutes apart.
 - **Simulation:** 6/12 to 8/13. The test card is now more realistic (photo, background, logo, layers), which raised the measured difference to 5.90% before the fix; it is 0.00% after. New goal `zip-names-failed-cards`, which failed before the fix.
 - **Review:** approved. Follow-ups: `zip-progress`, `zip-broken-art`, `zip-name-case`.
 - **For you to decide:** `fields-from-design` and `fields-from-spreadsheet`, the idea you added: which file type do the designs come in, and should the spreadsheet be able to create fields too?
+
+### Decisions by the user, 2026-12-27
+- Designs come as PNG. Build the draw-boxes version of `fields-from-design` in the next cycle.
+- The spreadsheet should also be able to create fields. `csv-headers` is now part of `fields-from-spreadsheet`, because both need the same column matching.
