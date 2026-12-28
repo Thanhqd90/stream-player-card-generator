@@ -300,6 +300,59 @@ async function fieldsFromDesign(browser, fx) {
   });
 }
 
+// The only design available still has sample text and a sample photo in it.
+async function sampleTextCovered(browser) {
+  await mustRun("design-covers-sample-text", async () => {
+    const file = path.join(DIR, "filled-design.png");
+    await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="2048">
+      <rect width="1080" height="2048" fill="#e6ecff"/>
+      <rect x="180" y="266" width="720" height="720" rx="60" fill="#a01010" stroke="#000" stroke-width="4"/>
+      <path d="M140 1030h40v40h-40zM200 1030h40v40h-40zM260 1030h40v40h-40z" fill="#000"/>
+      <rect x="125" y="1180" width="820" height="4" fill="#333"/>
+      <rect x="700" y="1300" width="100" height="40" fill="#0a0"/>
+      <rect x="140" y="1500" width="300" height="40" fill="#00f"/></svg>`)).png().toFile(file);
+    const page = await open(browser);
+    await page.getByRole("button", { name: /Setup/ }).click();
+    await page.setInputFiles("#design-file", file);
+    const canvas = page.getByTestId("design-canvas");
+    await canvas.waitFor();
+    const draw = async (x1, y1, x2, y2) => {
+      const box = await canvas.boundingBox();
+      const at = (x, y) => [box.x + (box.width * x) / 1080, box.y + (box.height * y) / 2048];
+      await page.mouse.move(...at(x1, y1));
+      await page.mouse.down();
+      await page.mouse.move(...at(x2, y2), { steps: 4 });
+      await page.mouse.up();
+    };
+    await draw(125, 1010, 700, 1090);
+    await draw(180, 266, 900, 986);
+    await page.getByLabel("Field for box 2").selectOption({ label: "Player Photo" });
+    await draw(680, 1280, 820, 1360);
+    await page.getByLabel("Field for box 3").selectOption({ label: "No field, only cover" });
+    await draw(125, 1480, 460, 1560);
+    await page.getByLabel("Name of box 4").fill("Keep");
+    await page.getByLabel("Cover what is under box 4").uncheck();
+    await page.getByRole("button", { name: "Create template" }).click();
+    await canvas.waitFor({ state: "detached" });
+    const { template } = await stored(page);
+    const art = Buffer.from(template.backgroundImage.split(",")[1], "base64");
+    const { data, info } = await sharp(art).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const visible = (x1, y1, x2, y2) => {
+      for (let y = y1; y < y2; y++) for (let x = x1; x < x2; x++) {
+        const i = (y * info.width + x) * 3;
+        if (Math.abs(data[i] - 230) + Math.abs(data[i + 1] - 236) + Math.abs(data[i + 2] - 255) > 12) return true;
+      }
+      return false;
+    };
+    const left = [["name", 130, 1020, 690, 1085], ["photo", 170, 256, 910, 996], ["extra mark", 690, 1290, 810, 1350]]
+      .filter(([, ...area]) => visible(...area)).map(([name]) => name);
+    const kept = visible(125, 1178, 945, 1186) && visible(140, 1500, 440, 1540);
+    goal("design-covers-sample-text", !left.length && kept && template.elements.length === 3,
+      `still visible: ${left.join(", ") || "nothing"}, rest of the design kept: ${kept}`);
+    await page.context().close();
+  });
+}
+
 async function zipMatchesPreview(browser, fx) {
   await mustRun("zip-matches-single-export", async () => {
     const first = await open(browser);
@@ -380,7 +433,7 @@ try {
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
   await Promise.all([spreadsheets(browser, fx), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
-    designAssets(browser, fx), fieldsFromDesign(browser, fx), zipMatchesPreview(browser, fx)]);
+    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {
   broke = true;
   console.error("SIMULATION BROKE:", error);

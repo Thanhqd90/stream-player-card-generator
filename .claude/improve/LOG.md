@@ -6,7 +6,7 @@ Starting point, 2026-12-25: simulation 2/10, lint errors 17, no unit tests.
 
 ## Run 2026-12-25
 
-At most 6 cycles, 45 minutes apart.
+At most 7 cycles (raised from 6 by the user on 2026-12-27), 45 minutes apart.
 
 ### Cycle 1, 18:48: save-warning
 - **Operator notices:** a red banner when the browser could not save the event, with a button to export it. Before, the work was lost silently on reload.
@@ -49,3 +49,11 @@ At most 6 cycles, 45 minutes apart.
 - **For you to decide:** `design-sample-text`: can you get designs without sample text?
 
 - **Decided by the user, 2026-12-27:** no blank version of the design exists, so `design-sample-text` now comes before `fields-from-spreadsheet`.
+
+### Cycle 6, 2026-12-27 21:47: design-sample-text
+- Started early at the user's request.
+- **Operator notices:** when drawing a box on a design, the sample text or photo underneath disappears, covered with the color around it. This can be turned off or recolored per box, and "No field, only cover" hides something without adding a field.
+- **Simulation:** 12/17 to 13/18 (new goal `design-covers-sample-text`).
+- **Tried on the user's real design**, unedited this time: all sample text and the photo were covered without visible traces.
+- **Review:** approved. Follow-ups: `design-cover-color`, and more detail on `design-dialog-keys`.
+- **For you to decide:** nothing.

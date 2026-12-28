@@ -2,11 +2,27 @@ import React, { useEffect, useRef, useState } from "react";
 import { FieldDefinition } from "../types/player";
 import { CardTemplate } from "../types/template";
 import { createDefaultEvent } from "../utils/defaultEvent";
+import {
+  Area,
+  findBackgroundColor,
+  getCoverArea,
+  readableOn,
+} from "../utils/designCover";
 import { applyDesign, Design, DesignBox } from "../utils/designTemplate";
 import { themeClasses } from "../utils/themeClasses";
 
 const MAX_CARD_SIDE = 2400;
 const MIN_BOX_SIZE = 20;
+const NO_FIELD = "no-field";
+
+interface DrawnBox extends Omit<DesignBox, "color"> {
+  /** Only hides part of the design, without putting a field there. */
+  isCoverOnly: boolean;
+  isCovered: boolean;
+  coverColor: string;
+  /** Set once the operator picks a color, so it is no longer chosen for them. */
+  hasOwnColor: boolean;
+}
 
 interface DesignSetupProps {
   fields: FieldDefinition[];
@@ -15,13 +31,6 @@ interface DesignSetupProps {
     fields: FieldDefinition[];
     template: CardTemplate;
   }) => void;
-}
-
-interface Area {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
 }
 
 const readFile = (file: File) =>
@@ -42,21 +51,6 @@ function drawToCanvas(source: CanvasImageSource, width: number, height: number) 
   return { canvas, context };
 }
 
-// Black or white, whichever is readable on this part of the design.
-function readableColor(context: CanvasRenderingContext2D, area: Area): string {
-  const { data } = context.getImageData(
-    Math.round(area.x),
-    Math.round(area.y),
-    Math.max(1, Math.round(area.width)),
-    Math.max(1, Math.round(area.height)),
-  );
-  let total = 0;
-  for (let i = 0; i < data.length; i += 4) {
-    total += data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
-  }
-  return total / (data.length / 4) > 140 ? "#000000" : "#ffffff";
-}
-
 const hasOwnTemplate = (template: CardTemplate) =>
   !!template.backgroundImage ||
   JSON.stringify(template.elements) !==
@@ -68,7 +62,7 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
   onApply,
 }) => {
   const [design, setDesign] = useState<Design | null>(null);
-  const [boxes, setBoxes] = useState<DesignBox[]>([]);
+  const [boxes, setBoxes] = useState<DrawnBox[]>([]);
   const [drawing, setDrawing] = useState<Area | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -176,6 +170,7 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
 
     // The first box is usually the player's name.
     const isFirst = boxes.length === 0;
+    const color = findBackgroundColor(pixelsRef.current!, area, false);
     setBoxes([
       ...boxes,
       {
@@ -184,18 +179,56 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
         fieldId: isFirst && fields.some((f) => f.id === "handle") ? "handle" : "",
         name: "",
         type: "text",
-        color: readableColor(pixelsRef.current!, area),
+        isCoverOnly: false,
+        isCovered: color !== null,
+        coverColor: color ?? "#ffffff",
+        hasOwnColor: false,
       },
     ]);
   };
+
+  const isPhoto = (box: DrawnBox) =>
+    !box.isCoverOnly &&
+    (fields.find((field) => field.id === box.fieldId)?.type ?? box.type) ===
+      "image";
 
   const cancelDrawing = () => {
     startRef.current = null;
     setDrawing(null);
   };
 
-  const updateBox = (id: string, updates: Partial<DesignBox>) =>
-    setBoxes(boxes.map((box) => (box.id === id ? { ...box, ...updates } : box)));
+  const updateBox = (id: string, updates: Partial<DrawnBox>) =>
+    setBoxes(
+      boxes.map((box) => {
+        if (box.id !== id) return box;
+        const next = { ...box, ...updates };
+        // Photos take their cover color from outside the box, text from inside.
+        if (isPhoto(next) !== isPhoto(box) && !next.hasOwnColor) {
+          next.coverColor =
+            findBackgroundColor(pixelsRef.current!, next, isPhoto(next)) ??
+            next.coverColor;
+        }
+        return next;
+      }),
+    );
+
+  // The design with everything under the covered boxes painted over.
+  const createCoveredDesign = (source: Design): Design => {
+    const covered = boxes.filter((box) => box.isCovered || box.isCoverOnly);
+    if (covered.length === 0) return source;
+
+    const { canvas, context } = drawToCanvas(
+      pixelsRef.current!.canvas,
+      source.width,
+      source.height,
+    );
+    covered.forEach((box) => {
+      const area = getCoverArea(box, isPhoto(box), source);
+      context.fillStyle = box.coverColor;
+      context.fillRect(area.x, area.y, area.width, area.height);
+    });
+    return { ...source, image: canvas.toDataURL("image/png") };
+  };
 
   const close = () => {
     setDesign(null);
@@ -222,14 +255,27 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
     ) {
       return;
     }
-    onApply(applyDesign(fields, template, design, boxes));
+    const fieldBoxes = boxes
+      .filter((box) => !box.isCoverOnly)
+      .map((box) => ({
+        ...box,
+        color: readableOn(
+          box.isCovered
+            ? box.coverColor
+            : (findBackgroundColor(pixelsRef.current!, box, false) ?? "#ffffff"),
+        ),
+      }));
+    onApply(
+      applyDesign(fields, template, createCoveredDesign(design), fieldBoxes),
+    );
     setMessage(
-      `Template created: ${design.width} × ${design.height}px with ${boxes.length} ${boxes.length === 1 ? "element" : "elements"}. Fine-tune fonts and positions in the Template Editor.`,
+      `Template created: ${design.width} × ${design.height}px with ${fieldBoxes.length} ${fieldBoxes.length === 1 ? "element" : "elements"}. Fine-tune fonts and positions in the Template Editor.`,
     );
     close();
   };
 
-  const isUnnamed = (box: DesignBox) => !box.fieldId && !box.name.trim();
+  const isUnnamed = (box: DrawnBox) =>
+    !box.isCoverOnly && !box.fieldId && !box.name.trim();
   const unnamedCount = boxes.filter(isUnnamed).length;
 
   const percentStyle = (area: Area): React.CSSProperties => ({
@@ -246,8 +292,8 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
       </h3>
       <p className={`mb-3 text-sm ${themeClasses.muted}`}>
         Upload the card design, then draw a box where each piece of information
-        goes. The card takes the size of the image. A design without sample text
-        works best.
+        goes. The card takes the size of the image. Sample
+        text and photos in the design can be covered.
       </p>
       <label
         htmlFor="design-file"
@@ -296,10 +342,22 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
                   className="block"
                   style={{ maxWidth: "100%", maxHeight: "82vh" }}
                 />
+                {boxes
+                  .filter((box) => box.isCovered || box.isCoverOnly)
+                  .map((box) => (
+                    <div
+                      key={box.id}
+                      className="pointer-events-none absolute"
+                      style={{
+                        ...percentStyle(getCoverArea(box, isPhoto(box), design)),
+                        backgroundColor: box.coverColor,
+                      }}
+                    />
+                  ))}
                 {boxes.map((box, index) => (
                   <div
                     key={box.id}
-                    className="pointer-events-none absolute border-2 border-blue-500 bg-blue-500/25"
+                    className="pointer-events-none absolute border-2 border-blue-500"
                     style={percentStyle(box)}
                   >
                     <span className="absolute left-0 top-0 bg-blue-600 px-1 text-xs font-bold text-white">
@@ -323,6 +381,8 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
               <p className={`text-sm ${themeClasses.muted}`}>
                 {design.width} × {design.height}px. Drag on the design to draw a
                 box, then say what goes in it. Ctrl+Z removes the last box.
+                What is under a box is covered with the color around it, which
+                stays visible on gradients and textures.
               </p>
 
               <ul className="space-y-3 overflow-y-auto lg:max-h-[55vh]">
@@ -337,13 +397,19 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
                       </span>
                       <select
                         aria-label={`Field for box ${index + 1}`}
-                        value={box.fieldId}
+                        value={box.isCoverOnly ? NO_FIELD : box.fieldId}
                         onChange={(e) =>
-                          updateBox(box.id, { fieldId: e.target.value })
+                          updateBox(
+                            box.id,
+                            e.target.value === NO_FIELD
+                              ? { isCoverOnly: true, fieldId: "" }
+                              : { isCoverOnly: false, fieldId: e.target.value },
+                          )
                         }
                         className={`min-w-0 flex-1 rounded px-2 py-1 text-sm ${themeClasses.input}`}
                       >
                         <option value="">New field</option>
+                        <option value={NO_FIELD}>No field, only cover</option>
                         {fields.map((field) => (
                           <option key={field.id} value={field.id}>
                             {field.label}
@@ -361,7 +427,7 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
                         Delete
                       </button>
                     </div>
-                    {!box.fieldId && (
+                    {!box.fieldId && !box.isCoverOnly && (
                       <div className="flex gap-2">
                         <input
                           type="text"
@@ -389,6 +455,39 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
                         </select>
                       </div>
                     )}
+                    <div
+                      className={`flex items-center justify-between gap-2 text-sm ${themeClasses.label}`}
+                    >
+                      {box.isCoverOnly ? (
+                        <span>Cover color</span>
+                      ) : (
+                        <label className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            aria-label={`Cover what is under box ${index + 1}`}
+                            checked={box.isCovered}
+                            onChange={(e) =>
+                              updateBox(box.id, { isCovered: e.target.checked })
+                            }
+                          />
+                          Cover what is underneath
+                        </label>
+                      )}
+                      {(box.isCovered || box.isCoverOnly) && (
+                        <input
+                          type="color"
+                          aria-label={`Cover color of box ${index + 1}`}
+                          value={box.coverColor}
+                          onChange={(e) =>
+                            updateBox(box.id, {
+                              coverColor: e.target.value,
+                              hasOwnColor: true,
+                            })
+                          }
+                          className="h-6 w-10 cursor-pointer"
+                        />
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -409,7 +508,9 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
                 <button
                   type="button"
                   onClick={handleApply}
-                  disabled={boxes.length === 0 || unnamedCount > 0}
+                  disabled={
+                    boxes.every((box) => box.isCoverOnly) || unnamedCount > 0
+                  }
                   className={`rounded px-4 py-2 disabled:cursor-not-allowed disabled:opacity-50 ${themeClasses.button.primary}`}
                 >
                   Create template
