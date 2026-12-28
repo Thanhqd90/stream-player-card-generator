@@ -2,6 +2,7 @@ import React, { useState, useRef } from "react";
 import { Player, FieldDefinition } from "../types/player";
 import { themeClasses } from "../utils/themeClasses";
 import { compressImageDataUrl } from "../utils/imageCompression";
+import { loadPhotosForPlayers, SkippedPhoto } from "../utils/photoMatch";
 
 interface BulkPhotoImporterProps {
   players: Player[];
@@ -11,9 +12,6 @@ interface BulkPhotoImporterProps {
     fieldId: string,
   ) => void;
 }
-
-const stripExtension = (fileName: string): string =>
-  fileName.replace(/\.[^./]+$/, "");
 
 const readFileAsDataUrl = (file: File): Promise<string> =>
   new Promise((resolve, reject) => {
@@ -30,7 +28,7 @@ const BulkPhotoImporter: React.FC<BulkPhotoImporterProps> = ({
 }) => {
   const [isImporting, setIsImporting] = useState(false);
   const [resultMessage, setResultMessage] = useState<string | null>(null);
-  const [unmatchedFiles, setUnmatchedFiles] = useState<string[]>([]);
+  const [skippedFiles, setSkippedFiles] = useState<SkippedPhoto[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const photoFieldId = fields.find((f) => f.type === "image")?.id;
@@ -51,36 +49,14 @@ const BulkPhotoImporter: React.FC<BulkPhotoImporterProps> = ({
 
     setIsImporting(true);
     setResultMessage(null);
-    setUnmatchedFiles([]);
+    setSkippedFiles([]);
 
     try {
-      const handleToPlayer = new Map(
-        players.map((p) => [
-          (p.values.handle || "").trim().toLowerCase(),
-          p,
-        ]),
+      const { updates, skipped } = await loadPhotosForPlayers(
+        Array.from(files, (file) => file.name),
+        players,
+        async (i) => compressImageDataUrl(await readFileAsDataUrl(files[i])),
       );
-
-      const updates: { playerId: string; dataUrl: string }[] = [];
-      const unmatched: string[] = [];
-
-      for (const file of Array.from(files)) {
-        const key = stripExtension(file.name).trim().toLowerCase();
-        const player = handleToPlayer.get(key);
-
-        if (!player) {
-          unmatched.push(file.name);
-          continue;
-        }
-
-        try {
-          const rawDataUrl = await readFileAsDataUrl(file);
-          const compressed = await compressImageDataUrl(rawDataUrl);
-          updates.push({ playerId: player.id, dataUrl: compressed });
-        } catch {
-          unmatched.push(file.name);
-        }
-      }
 
       if (updates.length > 0) {
         onImportPhotos(updates, photoFieldId);
@@ -90,13 +66,13 @@ const BulkPhotoImporter: React.FC<BulkPhotoImporterProps> = ({
       const parts = [
         `Matched and updated ${matchedCount} photo${matchedCount === 1 ? "" : "s"}.`,
       ];
-      if (unmatched.length > 0) {
+      if (skipped.length > 0) {
         parts.push(
-          `${unmatched.length} file${unmatched.length === 1 ? "" : "s"} had no matching handle.`,
+          `${skipped.length} file${skipped.length === 1 ? " was" : "s were"} not used:`,
         );
       }
       setResultMessage(parts.join(" "));
-      setUnmatchedFiles(unmatched);
+      setSkippedFiles(skipped);
     } catch (error) {
       setResultMessage(
         `Import failed: ${error instanceof Error ? error.message : "Unknown error"}`,
@@ -106,6 +82,10 @@ const BulkPhotoImporter: React.FC<BulkPhotoImporterProps> = ({
       if (fileInputRef.current) fileInputRef.current.value = "";
     }
   };
+
+  const playersWithoutPhoto = photoFieldId
+    ? players.filter((p) => !p.values[photoFieldId])
+    : [];
 
   return (
     <div className={`${themeClasses.panel} rounded-lg shadow-md p-6`}>
@@ -134,7 +114,9 @@ const BulkPhotoImporter: React.FC<BulkPhotoImporterProps> = ({
           <p className={`mt-1 text-sm ${themeClasses.muted}`}>
             Select every photo in a folder at once — each file is matched to
             a player by filename (e.g. &quot;JaneDoe.png&quot; matches handle
-            &quot;JaneDoe&quot;, not case-sensitive).
+            &quot;JaneDoe&quot;). Capitals, spaces and punctuation don&apos;t
+            matter, so &quot;Acid-Burn.png&quot; matches
+            &quot;Acid/Burn&quot;.
           </p>
         </div>
 
@@ -173,14 +155,30 @@ const BulkPhotoImporter: React.FC<BulkPhotoImporterProps> = ({
             }`}
           >
             <p>{resultMessage}</p>
-            {unmatchedFiles.length > 0 && (
+            {skippedFiles.length > 0 && (
               <ul className="mt-2 text-sm list-disc list-inside">
-                {unmatchedFiles.map((name) => (
-                  <li key={name}>{name}</li>
+                {skippedFiles.map(({ fileName, reason }) => (
+                  <li key={fileName}>
+                    {fileName}: {reason}
+                  </li>
                 ))}
               </ul>
             )}
           </div>
+        )}
+
+        {resultMessage && playersWithoutPhoto.length > 0 && (
+          <details className={`text-sm ${themeClasses.muted}`}>
+            <summary className="cursor-pointer">
+              {playersWithoutPhoto.length} of {players.length} players still
+              have no photo
+            </summary>
+            <ul className="mt-2 max-h-48 overflow-y-auto list-disc list-inside">
+              {playersWithoutPhoto.map((p) => (
+                <li key={p.id}>{p.values.handle?.trim() || "(no handle)"}</li>
+              ))}
+            </ul>
+          </details>
         )}
       </div>
     </div>

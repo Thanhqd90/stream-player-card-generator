@@ -14,7 +14,8 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [ ] **csv-mapping** Spreadsheets arrive with headers like "Gamer Tag" or "Seed #". The operator can already choose a field for each unknown column. What is left: preselect the likely one for common names, such as "Gamer Tag" for Handle. Do not guess for "Name", which may be a real name.
 - [ ] **large-art** Backgrounds over 5MB are rejected although they get downscaled anyway. Accept and shrink them. (`large-background-accepted`)
 - [ ] **transparency** `compressImageDataUrl` always writes JPEG, so transparent photos and logos turn black. (`transparent-photo-kept`)
-- [ ] **photo-names** Photos for handles with characters that filenames cannot contain never match, and duplicate handles match only the last player. List players still missing a photo. (`photos-match-filenames`)
+- [x] **photo-names** Photos for handles with characters that filenames cannot contain never match, and duplicate handles match only the last player. List players still missing a photo. (`photos-match-filenames`)
+- [ ] **photo-help** When a photo cannot be opened, say to save it as JPG or PNG (iPhone HEIC files). Show the list of players without a photo at any time, not only right after a bulk upload.
 - [ ] **background-fit** Art of unknown size is always cropped to cover the card. Offer fit, fill and position controls beside "Match card to image size".
 - [ ] **text-overflow** Long handles are cut off without warning, also in boxes drawn on a design. Offer shrink-to-fit per text element and flag the cards that overflow.
 - [ ] **reimport** Importing a corrected spreadsheet adds 100 duplicates. Offer to update players by handle and keep their photos.

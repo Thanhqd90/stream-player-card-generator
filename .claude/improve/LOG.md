@@ -105,3 +105,14 @@ Two single cycles requested by the user.
 - **Review:** approved. Follow-up: `export-size-undo`.
 - **For you to decide:** nothing.
 - **Run ended.** Still failing: `large-background-accepted`, `transparent-photo-kept`, `photos-match-filenames`.
+
+## Run 2026-12-28
+
+Three single cycles requested by the user: the three goals that still fail.
+
+### Cycle 1, 06:55: photo-names
+- **Operator notices:** photos match whatever stands in for characters like `/` or `"`. Every unused file has a reason, and players still without a photo are listed after an upload.
+- **Behavior change:** if two players share a handle, their photo is skipped with a reason. Before, the last of them silently got it.
+- **Simulation:** 18/22 to 20/22 (`photos-match-filenames`, new goal `missing-photos-listed`). The photo upload there now also includes an unreadable HEIC file.
+- **Review:** changes requested, then approved. Fixed: an unreadable `Alex.heic` kept `Alex.jpg` from being used. Follow-up: `photo-help`.
+- **For you to decide:** nothing.

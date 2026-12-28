@@ -249,8 +249,13 @@ async function designAssets(browser, fx) {
   await mustRun("transparent-photo-kept", async () => {
     const page = await open(browser);
     await importCsv(page, fx.file("labels.csv"));
-    await page.setInputFiles("#bulk-photo-files", fx.file("Player7.png"));
+    // An iPhone original that the browser cannot open comes before the usable copy.
+    await writeFile(fx.file("Player7.heic"), "not a readable image");
+    await page.setInputFiles("#bulk-photo-files", [fx.file("Player7.heic"), fx.file("Player7.png")]);
     await page.getByText(/Matched and updated/).waitFor({ timeout: 15000 });
+    const missing = await page.getByText(/\d+ of \d+ players still have no photo/).textContent({ timeout: 1000 }).catch(() => "not listed");
+    const named = await page.getByText("Player8", { exact: true }).count();
+    goal("missing-photos-listed", missing.startsWith("99 of 100") && named >= 2, missing);
     const src = (await stored(page)).players[6].values.playerPhoto;
     const mime = src.slice(0, 20);
     goal("transparent-photo-kept", !mime.startsWith("data:image/jpeg"), `stored as ${mime.split(";")[0]}`);
