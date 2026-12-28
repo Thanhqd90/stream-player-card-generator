@@ -4,6 +4,7 @@ import { SavedEvent } from "../types/event";
 import {
   saveEventToStorage,
   loadEventFromStorage,
+  hasUnsavedChanges,
 } from "../utils/storage";
 import { createDefaultEvent } from "../utils/defaultEvent";
 
@@ -44,6 +45,15 @@ export function useEventManager() {
       saveEventToStorage(updatedEvent);
     }
   }, [event, selectedPlayerId]);
+
+  // Have the browser ask before closing or reloading would lose changes
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (hasUnsavedChanges()) e.preventDefault();
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, []);
 
   const selectedPlayer =
     event?.players.find((p) => p.id === selectedPlayerId) || null;

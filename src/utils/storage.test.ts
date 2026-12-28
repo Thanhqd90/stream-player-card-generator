@@ -76,3 +76,16 @@ test("keeps a copy of a damaged event", async () => {
     damaged,
   );
 });
+
+test("knows about unsaved changes while writing and after a failure", async () => {
+  expect(storage.hasUnsavedChanges()).toBe(false);
+
+  const saving = storage.saveEventToStorage(named("a"));
+  expect(storage.hasUnsavedChanges()).toBe(true);
+  await saving;
+  expect(storage.hasUnsavedChanges()).toBe(false);
+
+  writeRecord.mockRejectedValueOnce(new Error("QuotaExceededError"));
+  await storage.saveEventToStorage(named("b"));
+  expect(storage.hasUnsavedChanges()).toBe(true);
+});

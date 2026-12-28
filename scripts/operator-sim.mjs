@@ -104,7 +104,7 @@ async function open(browser, init, arg) {
   const page = await context.newPage();
   page.dialogs = [];
   page.on("dialog", (d) => {
-    page.dialogs.push(d.message());
+    page.dialogs.push(d.type() === "beforeunload" ? "beforeunload" : d.message());
     d.accept().catch(() => {});
   });
   await page.goto(URL);
@@ -188,7 +188,17 @@ async function storageFull(browser, fx) {
     const warned = await page.getByText(/changes are not saved/i).waitFor({ timeout: 5000 })
       .then(() => true, () => false);
     goal("save-failure-is-visible", warned, warned ? "operator was warned" : "work lost with no warning");
+    await page.reload();
+    const asksUnsaved = page.dialogs.includes("beforeunload");
     await page.context().close();
+    // It must not nag when everything is saved.
+    const saved = await open(browser);
+    await importCsv(saved, fx.file("labels.csv"));
+    await saved.reload();
+    const asksSaved = saved.dialogs.includes("beforeunload");
+    goal("unsaved-close-asks", asksUnsaved && !asksSaved,
+      `asks when unsaved: ${asksUnsaved}, asks when saved: ${asksSaved}`);
+    await saved.context().close();
   });
 }
 

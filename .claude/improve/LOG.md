@@ -21,3 +21,10 @@ At most 6 cycles, 45 minutes apart.
 - **Review:** approved. Follow-ups: `damaged-event`, `two-tabs`, and more detail on `unsaved-close`.
 - **Known gap:** closing the tab while a large save is still being written can lose the last change. `unsaved-close` is next.
 - **For you to decide:** nothing.
+
+### Cycle 3, 2026-12-27 21:28: unsaved-close
+- Started early at the user's request.
+- **Operator notices:** the browser asks before closing or reloading the tab while a change is still being saved or could not be saved. It stays quiet when everything is saved.
+- **Simulation:** 5/11 to 6/12 (new goal `unsaved-close-asks`, which failed before the fix). The simulation now records close prompts by type, because they have no text.
+- **Review:** approved. Follow-up: `unsubmitted-form`.
+- **For you to decide:** nothing.

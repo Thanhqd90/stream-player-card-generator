@@ -57,6 +57,12 @@ export async function saveEventToStorage(event: SavedEvent): Promise<void> {
   isWriting = false;
 }
 
+// True while a change exists only in this tab: still being written, or not
+// storable at all.
+export function hasUnsavedChanges(): boolean {
+  return isWriting || saveStatus !== "ok";
+}
+
 export async function loadEventFromStorage(): Promise<SavedEvent | null> {
   try {
     const saved = await readRecord(EVENT_KEY);

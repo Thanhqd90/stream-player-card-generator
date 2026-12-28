@@ -5,7 +5,7 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 
 - [x] **save-warning** Saving fails silently when browser storage fills up. `saveEventToStorage` only logs to the console. Tell the operator that the event is not saved and to export the event JSON. (`save-failure-is-visible`)
 - [x] **save-capacity** 100 photos do not fit in localStorage (about 5MB), so a reload loses them. Move events to IndexedDB, migrate the existing localStorage event, and keep the old copy until the new one is confirmed. An event that fails to load must not be overwritten by the default one. The simulation reads and seeds localStorage, so update its helpers. (`photos-survive-reload`)
-- [ ] **unsaved-close** While a save has failed or is still being written (`isWriting` or `pendingEvent` in `storage.ts`), ask before the tab is closed or reloaded (`beforeunload`).
+- [x] **unsaved-close** While a save has failed or is still being written (`isWriting` or `pendingEvent` in `storage.ts`), ask before the tab is closed or reloaded (`beforeunload`).
 - [ ] **zip-renderer** ZIP export builds its own HTML in `ExportButtons.tsx` and ignores layer order, opacity, italics, letter spacing, text transform, border style, image fit and static images. Render `PlayerCard` instead. Failed cards are skipped silently: name them. (`zip-matches-single-export`)
 - [ ] **csv-headers** `csv.ts` checks required columns by field id but reads values by label, so the README's own format loses achievements and fun facts. Accept both, ignoring case, spaces and punctuation. (`csv-readme-headers`)
 - [ ] **csv-mapping** Spreadsheets arrive with headers like "Gamer Tag" or "Seed #". Recognise common names and let the operator map the rest before importing. (`csv-unfamiliar-headers`)
@@ -23,6 +23,7 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [ ] **last-saved** "Last saved" never changes, because the save time is not put back into state. Show the last successful save, or "Not saved" after a failure, so it cannot contradict the save warning.
 - [ ] **field-ids** Two custom fields with the same label get the same id and overwrite each other.
 - [ ] **player-search** Finding one player among 100 means scrolling. Add search and a "missing photo" filter.
+- [ ] **unsubmitted-form** Text typed into the player form but not yet submitted is lost without a question when the tab closes or another player is selected.
 - [ ] **damaged-event** When a saved event is damaged, the operator gets a blank event with no explanation. Say so, and let them download the kept `damaged-event-*` copy.
 - [ ] **two-tabs** With the event open in two tabs, an old tab can overwrite newer work. Warn the operator.
 - [ ] [ask] **xlsx** Import .xlsx directly. Needs a new dependency.
