@@ -74,11 +74,33 @@ async function makeFixtures() {
 }
 
 // ---------- helpers ----------
-const stored = (page) =>
-  page.evaluate((k) => JSON.parse(localStorage.getItem(k) || "null"), KEY);
+// The saved event, once two reads in a row agree that autosave has settled.
+async function stored(page) {
+  const read = () => page.evaluate(() => new Promise((resolve, reject) => {
+    const open = indexedDB.open("player-card-generator", 1);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const get = open.result.transaction("events").objectStore("events").get("saved-event");
+      get.onerror = () => reject(get.error);
+      get.onsuccess = () => {
+        open.result.close();
+        resolve(JSON.stringify(get.result ?? null));
+      };
+    };
+  }));
+  let last = await read();
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(250);
+    const next = await read();
+    if (next === last) return JSON.parse(next);
+    last = next;
+  }
+  throw new Error("autosave did not settle");
+}
 
-async function open(browser) {
+async function open(browser, init, arg) {
   const context = await browser.newContext({ acceptDownloads: true });
+  if (init) await context.addInitScript(init, arg);
   const page = await context.newPage();
   page.dialogs = [];
   page.on("dialog", (d) => {
@@ -144,14 +166,28 @@ async function photosSurviveReload(browser, fx) {
     const seconds = ((Date.now() - started) / 1000).toFixed(1);
     const shown = await page.getByText("✓ Photo added").count();
     goal("photos-match-filenames", shown === COUNT, `${shown}/${COUNT} matched in ${seconds}s`);
-    const warned = await page.getByText(/not saved|storage (is )?full|could ?n.t save|failed to save/i).count();
+    await stored(page);
     await page.reload();
     await page.getByRole("button", { name: /Players & Export/ }).click();
     await page.getByText(/Players \(\d+\)/).first().waitFor();
     const kept = await page.getByText("✓ Photo added").count();
     goal("photos-survive-reload", shown > 0 && kept === shown, `${kept}/${shown} photos left after reload`);
-    goal("save-failure-is-visible", kept === shown || warned > 0,
-      warned ? "operator was warned" : kept === shown ? "nothing lost" : "work lost with no warning");
+    await page.context().close();
+  });
+}
+
+// The disk or browser storage is full: the operator must be told.
+async function storageFull(browser, fx) {
+  await mustRun("save-failure-is-visible", async () => {
+    const page = await open(browser, () => {
+      IDBObjectStore.prototype.put = () => {
+        throw new DOMException("Storage is full", "QuotaExceededError");
+      };
+    });
+    await page.setInputFiles("#csv-file", fx.file("labels.csv"));
+    const warned = await page.getByText(/changes are not saved/i).waitFor({ timeout: 5000 })
+      .then(() => true, () => false);
+    goal("save-failure-is-visible", warned, warned ? "operator was warned" : "work lost with no warning");
     await page.context().close();
   });
 }
@@ -185,20 +221,21 @@ async function designAssets(browser, fx) {
 
 async function zipMatchesPreview(browser) {
   await mustRun("zip-matches-single-export", async () => {
-    const page = await open(browser);
-    await page.evaluate(([k, n]) => {
-      const event = JSON.parse(localStorage.getItem(k));
-      event.players = Array.from({ length: n }, (_, i) => ({
+    const first = await open(browser);
+    const event = await stored(first);
+    await first.context().close();
+    // Start from an event saved by an older version, in localStorage.
+    event.players = Array.from({ length: ZIP_COUNT }, (_, i) => ({
         id: `p${i}`, values: { handle: `Player${i + 1}`, seed: String(i + 1), location: "Seattle" },
       }));
       event.selectedPlayerId = "p0";
       Object.assign(event.template.elements[0], {
         textTransform: "uppercase", fontStyle: "italic", letterSpacing: 4, opacity: 0.6,
       });
-      localStorage.setItem(k, JSON.stringify(event));
-    }, [KEY, ZIP_COUNT]);
-    await page.reload();
-    await page.getByRole("button", { name: /Players & Export/ }).click();
+    const page = await open(browser, ([k, v]) => localStorage.setItem(k, v),
+      [KEY, JSON.stringify(event)]);
+    const migrated = (await stored(page)).players.length;
+    goal("old-save-still-opens", migrated === ZIP_COUNT, `${migrated}/${ZIP_COUNT} players from an older version`);
     const download = async (name) => {
       const [d] = await Promise.all([
         page.waitForEvent("download", { timeout: 60000 }),
@@ -246,6 +283,7 @@ try {
   stamp("server ready");
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
   await Promise.all([spreadsheets(browser, fx), photosSurviveReload(browser, fx),
+    storageFull(browser, fx),
     designAssets(browser, fx), zipMatchesPreview(browser)]);
 } catch (error) {
   broke = true;

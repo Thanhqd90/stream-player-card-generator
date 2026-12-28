@@ -13,3 +13,11 @@ At most 6 cycles, 45 minutes apart.
 - **Simulation:** 2/10 to 3/10 (`save-failure-is-visible`). First unit test added.
 - **Review:** approved. Follow-ups added to the backlog: `unsaved-close`, and more detail on `last-saved`. The reviewer also raised unreadable saved events being overwritten, which `save-capacity` already covers.
 - **For you to decide:** nothing.
+
+### Cycle 2, 2026-12-27 21:10: save-capacity
+- The loop was paused from 25 to 27 December, so this cycle started about two days late.
+- **Operator notices:** 100 players with photos survive a reload. Events from older versions still open, and the old localStorage copy is kept as a backup.
+- **Simulation:** 3/10 to 5/11 (`photos-survive-reload`, plus the new goal `old-save-still-opens`). The storage helpers now read IndexedDB, and `save-failure-is-visible` now forces a full disk. Lint errors 17 to 16.
+- **Review:** approved. Follow-ups: `damaged-event`, `two-tabs`, and more detail on `unsaved-close`.
+- **Known gap:** closing the tab while a large save is still being written can lose the last change. `unsaved-close` is next.
+- **For you to decide:** nothing.

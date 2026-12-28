@@ -1,15 +1,20 @@
 import { SavedEvent } from "../types/event";
 import { createDefaultEvent } from "./defaultEvent";
+import { readRecord, writeRecord } from "./eventDb";
 
-const STORAGE_KEY = "player-card-generator:saved-event";
+const EVENT_KEY = "saved-event";
+// Where events were saved before IndexedDB. Read once to migrate, never changed,
+// so the old copy stays available as a backup.
+const LEGACY_STORAGE_KEY = "player-card-generator:saved-event";
 
-// Whether the latest save failed, exposed as a small store so the UI can warn
-// that work would be lost on reload.
-let saveFailed = false;
+// Exposed as a small store so the UI can warn that work would be lost on reload.
+export type SaveStatus = "ok" | "save-failed" | "load-failed";
+
+let saveStatus: SaveStatus = "ok";
 const saveStatusListeners = new Set<() => void>();
 
-export function getSaveFailed(): boolean {
-  return saveFailed;
+export function getSaveStatus(): SaveStatus {
+  return saveStatus;
 }
 
 export function subscribeToSaveStatus(listener: () => void): () => void {
@@ -19,46 +24,76 @@ export function subscribeToSaveStatus(listener: () => void): () => void {
   };
 }
 
-function setSaveFailed(failed: boolean): void {
-  if (failed === saveFailed) return;
-  saveFailed = failed;
+function setSaveStatus(status: SaveStatus): void {
+  if (status === saveStatus) return;
+  saveStatus = status;
   saveStatusListeners.forEach((listener) => listener());
 }
 
-export function saveEventToStorage(event: SavedEvent): void {
-  if (typeof window === "undefined") return;
+let pendingEvent: SavedEvent | null = null;
+let isWriting = false;
 
+// Writes one event at a time. Changes made during a write are combined, so
+// dragging an element does not queue hundreds of copies of every photo.
+export async function saveEventToStorage(event: SavedEvent): Promise<void> {
+  // The saved event could not be read, so it must not be overwritten.
+  if (saveStatus === "load-failed") return;
+
+  pendingEvent = event;
+  if (isWriting) return;
+
+  isWriting = true;
+  while (pendingEvent) {
+    const next: SavedEvent = pendingEvent;
+    pendingEvent = null;
+    try {
+      await writeRecord(EVENT_KEY, next);
+      setSaveStatus("ok");
+    } catch (error) {
+      setSaveStatus("save-failed");
+      console.error("Failed to save event:", error);
+    }
+  }
+  isWriting = false;
+}
+
+export async function loadEventFromStorage(): Promise<SavedEvent | null> {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(event));
-    setSaveFailed(false);
+    const saved = await readRecord(EVENT_KEY);
+    setSaveStatus("ok");
+    if (saved === undefined) return loadLegacyEvent();
+
+    try {
+      return normalizeEvent(saved);
+    } catch (error) {
+      console.error("Saved event is damaged, keeping a copy:", error);
+      await writeRecord(`damaged-event-${Date.now()}`, saved);
+      return null;
+    }
   } catch (error) {
-    setSaveFailed(true);
-    console.error("Failed to save event to localStorage:", error);
+    setSaveStatus("load-failed");
+    console.error("Failed to load event:", error);
+    return loadLegacyEvent();
   }
 }
 
-export function loadEventFromStorage(): SavedEvent | null {
-  if (typeof window === "undefined") return null;
-
+function loadLegacyEvent(): SavedEvent | null {
   try {
-    const stored = localStorage.getItem(STORAGE_KEY);
-    if (!stored) return null;
-
-    const parsed = JSON.parse(stored);
-
-    // Check if this is an old format event (version 1 or missing version)
-    if (!parsed.version || parsed.version < 3) {
-      return migrateEventToVersion3(parsed);
-    }
-
-    return {
-      ...parsed,
-      fonts: Array.isArray(parsed.fonts) ? parsed.fonts : [],
-    };
+    const stored = localStorage.getItem(LEGACY_STORAGE_KEY);
+    return stored ? normalizeEvent(JSON.parse(stored)) : null;
   } catch (error) {
     console.error("Failed to load event from localStorage:", error);
     return null;
   }
+}
+
+function normalizeEvent(saved: unknown): SavedEvent {
+  const event = saved as SavedEvent;
+  // Old format event (version 1 or missing version)
+  if (!event.version || event.version < 3) {
+    return migrateEventToVersion3(event);
+  }
+  return { ...event, fonts: Array.isArray(event.fonts) ? event.fonts : [] };
 }
 
 function migrateEventToVersion3(oldEvent: any): SavedEvent {
@@ -101,14 +136,4 @@ function migrateEventToVersion3(oldEvent: any): SavedEvent {
   newEvent.fonts = Array.isArray(oldEvent.fonts) ? oldEvent.fonts : [];
 
   return newEvent;
-}
-
-export function clearEventFromStorage(): void {
-  if (typeof window === "undefined") return;
-
-  try {
-    localStorage.removeItem(STORAGE_KEY);
-  } catch (error) {
-    console.error("Failed to clear event from localStorage:", error);
-  }
 }

@@ -15,7 +15,7 @@ A Next.js application for generating customizable player cards for rhythm game e
 - **PNG Export**: Export individual player cards as PNG images
 - **ZIP Export**: Export all player cards as a ZIP archive
 - **Preview in New Tab**: View full-size card previews in new browser tabs
-- **Event Persistence**: Auto-save events to localStorage
+- **Event Persistence**: Auto-save events in the browser
 - **Event Import/Export**: Import and export complete events as JSON files
 - **Responsive Design**: Works on desktop and mobile devices
 
@@ -143,14 +143,14 @@ Plays every day.",data:image/jpeg;base64,...
 
 ## Data Storage
 
-- **localStorage**: Events auto-save to browser storage
+- **IndexedDB**: Events auto-save in the browser, with room for hundreds of photos. Events saved by older versions in localStorage are picked up automatically
 - **Migration**: Automatic upgrade from old format to new template system
 - **Images**: Backgrounds and player photos stored as data URLs
 - **JSON Export**: Complete event data for backup/sharing
 
 ## Limitations
 
-- **Storage Quota**: Large background images may exceed localStorage limits
+- **Storage Quota**: If the browser runs out of space, a warning asks you to export the event
 - **Browser Only**: No server-side processing or database
 - **Image Size**: Recommended background images under 2MB
 - **No Undo**: Template changes are immediate (consider exporting before major changes)
