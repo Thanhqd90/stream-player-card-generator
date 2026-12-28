@@ -5,7 +5,7 @@ import JSZip from "jszip";
 import { saveAs } from "file-saver";
 import { Player } from "../types/player";
 import { CardTemplate } from "../types/template";
-import { SavedEvent } from "../types/event";
+import { ExportScale, SavedEvent } from "../types/event";
 import { exportCardAsPng, exportCardAsPngDataUrl } from "../utils/exportCard";
 import {
   generateZipFileName,
@@ -25,6 +25,7 @@ interface ExportButtonsProps {
   players: Player[];
   template: CardTemplate;
   event: SavedEvent;
+  onExportScaleChange: (scale: ExportScale) => void;
   // Kept by the page: this panel unmounts when the user switches tabs, but the
   // export keeps running and must not be started twice.
   zipProgress: ZipProgress | null;
@@ -36,12 +37,14 @@ const ExportButtons: React.FC<ExportButtonsProps> = ({
   players,
   template,
   event,
+  onExportScaleChange,
   zipProgress,
   onZipProgress,
 }) => {
   const [isExportingSingle, setIsExportingSingle] = useState(false);
   const [isPreviewing, setIsPreviewing] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
+  const scale = event.exportScale ?? 2;
 
   const handleExportSingleCard = async () => {
     if (!selectedPlayer || !cardRef.current) {
@@ -51,7 +54,7 @@ const ExportButtons: React.FC<ExportButtonsProps> = ({
 
     setIsExportingSingle(true);
     try {
-      await exportCardAsPng(cardRef.current, selectedPlayer, template);
+      await exportCardAsPng(cardRef.current, selectedPlayer, template, scale);
     } catch (error) {
       alert(
         `Export failed: ${error instanceof Error ? error.message : "Unknown error"}`,
@@ -69,7 +72,11 @@ const ExportButtons: React.FC<ExportButtonsProps> = ({
 
     setIsPreviewing(true);
     try {
-      const dataUrl = await exportCardAsPngDataUrl(cardRef.current, template);
+      const dataUrl = await exportCardAsPngDataUrl(
+        cardRef.current,
+        template,
+        scale,
+      );
       // Open the data URL in a new tab
       const newTab = window.open();
       if (newTab) {
@@ -174,7 +181,11 @@ const ExportButtons: React.FC<ExportButtonsProps> = ({
           );
           if (!card.current) throw new Error("Card did not render");
 
-          const dataUrl = await exportCardAsPngDataUrl(card.current, template);
+          const dataUrl = await exportCardAsPngDataUrl(
+            card.current,
+            template,
+            scale,
+          );
           const fileName = dedupeFileName(
             generatePlayerCardFileName(handle),
             usedFileNames,
@@ -232,6 +243,35 @@ const ExportButtons: React.FC<ExportButtonsProps> = ({
             />
           </div>
         )}
+
+        {/* PNG size, used by all three exports below */}
+        <div>
+          <label
+            htmlFor="export-scale"
+            className={`block text-sm font-medium mb-1 ${themeClasses.label}`}
+          >
+            PNG size
+          </label>
+          <select
+            id="export-scale"
+            value={scale}
+            onChange={(e) =>
+              onExportScaleChange(Number(e.target.value) as ExportScale)
+            }
+            disabled={zipProgress !== null}
+            className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 ${themeClasses.input}`}
+          >
+            <option value={1}>
+              {`${template.width} × ${template.height} (same as the design)`}
+            </option>
+            <option value={2}>
+              {`${template.width * 2} × ${template.height * 2} (twice the design, sharper)`}
+            </option>
+          </select>
+          <p className={`mt-1 text-sm ${themeClasses.muted}`}>
+            The smaller size exports faster and makes smaller files
+          </p>
+        </div>
 
         {/* Export Single Card */}
         <div>

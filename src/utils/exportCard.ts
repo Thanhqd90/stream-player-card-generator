@@ -1,6 +1,7 @@
 import { toPng } from "html-to-image";
 import { Player } from "../types/player";
 import { CardTemplate } from "../types/template";
+import { ExportScale } from "../types/event";
 import { generatePlayerCardFileName } from "./fileNames";
 
 async function waitForDocumentFonts(): Promise<void> {
@@ -60,6 +61,7 @@ export async function exportCardAsPng(
   element: HTMLElement,
   player: Player,
   template: CardTemplate,
+  scale: ExportScale,
 ): Promise<void> {
   try {
     await waitForDocumentFonts();
@@ -68,7 +70,7 @@ export async function exportCardAsPng(
       width: template.width,
       height: template.height,
       cacheBust: true,
-      pixelRatio: 2,
+      pixelRatio: scale,
     });
 
     const link = document.createElement("a");
@@ -85,6 +87,7 @@ export async function exportCardAsPng(
 export async function exportCardAsPngDataUrl(
   element: HTMLElement,
   template: CardTemplate,
+  scale: ExportScale,
 ): Promise<string> {
   try {
     await waitForDocumentFonts();
@@ -93,7 +96,7 @@ export async function exportCardAsPngDataUrl(
       width: template.width,
       height: template.height,
       cacheBust: true,
-      pixelRatio: 2,
+      pixelRatio: scale,
     });
   } catch (error) {
     throw new Error(

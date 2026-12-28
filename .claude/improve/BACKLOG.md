@@ -33,7 +33,8 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [ ] **zip-broken-art** If the logo or another template image is broken, every card fails and the message blames 100 player photos. Name the template art instead and keep the list short.
 - [ ] **zip-name-case** `Ace.png` and `ace.png` can both be in the ZIP and overwrite each other when extracted on Windows. Ignore case in `dedupeFileName`.
 - [x] **design-export-load** Measured on 2026-12-27, see the log. It works; the two items below would make it lighter.
-- [ ] **export-size** Cards are always exported at twice the design size, so a 1080 × 2048 design gives 2160 × 4096 files of 3 to 5MB. Offer "same size as the design" as well.
+- [x] **export-size** Cards are always exported at twice the design size, so a 1080 × 2048 design gives 2160 × 4096 files of 3 to 5MB. Offer "same size as the design" as well.
+- [ ] **export-size-undo** Changing the PNG size is an undo step, so Ctrl+Z after it reverts the size first and not the last edit. Keep it out of the undo history.
 - [ ] **zip-memory** A 100-card ZIP needs about 1GB of memory, because every card is kept as base64 text. Add the cards to the ZIP as binary blobs instead.
 - [ ] **second-photo-field** Bulk photo import only fills the first photo field. A new photo field drawn on a design stays empty. Suggest the existing field, or let the operator choose the target.
 - [ ] **design-dialog-keys** Move focus into the drawing dialog, keep it there, and let Escape cancel. Ctrl+Z does nothing right after using the cover checkbox or color picker: only text inputs should be skipped.

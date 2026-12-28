@@ -345,6 +345,9 @@ export default function Home() {
                   players={event.players}
                   template={event.template}
                   event={event}
+                  onExportScaleChange={(exportScale) =>
+                    updateEvent({ exportScale })
+                  }
                   zipProgress={zipProgress}
                   onZipProgress={setZipProgress}
                 />

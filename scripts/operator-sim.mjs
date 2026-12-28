@@ -461,6 +461,22 @@ async function zipMatchesPreview(browser, fx) {
     const percent = (different / (a.length / 3)) * 100;
     goal("zip-matches-single-export", a.length === b.length && percent < 0.1,
       `${percent.toFixed(2)}% of pixels differ`);
+    // The card is 500x700. The choice of size must also survive a reload.
+    const size = async (b) => { const m = await sharp(b).metadata(); return `${m.width}x${m.height}`; };
+    const before = await size(zipped);
+    const choice = page.getByLabel("PNG size");
+    if (!(await choice.count())) goal("export-size-choice", false, `always ${before}, no choice offered`);
+    else {
+      await choice.selectOption({ label: "500 × 700 (same as the design)" });
+      await stored(page);
+      await page.reload();
+      await page.getByRole("button", { name: /Players & Export/ }).click();
+      const one = await size(await download(/Export Current Card/));
+      const small = await JSZip.loadAsync(await download(/Export All Cards/));
+      const all = await size(await small.file("Player1.png").async("nodebuffer"));
+      goal("export-size-choice", before === "1000x1400" && one === "500x700" && all === "500x700",
+        `default ${before}, after choosing the design's size: single ${one}, ZIP ${all}`);
+    }
     await page.context().close();
   });
 }

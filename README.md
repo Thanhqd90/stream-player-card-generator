@@ -120,7 +120,8 @@ src/
 - **Card Preview**: See how cards look with current template
 - **PNG Preview**: Open full-size preview in new tab
 - **Individual Export**: Download single player cards
-- **Batch Export**: Download all cards as ZIP archive
+- **Batch Export**: Download all cards as ZIP archive, with progress
+- **PNG Size**: Export at the design's own size, or at twice that size
 
 ## Template Element Properties
 

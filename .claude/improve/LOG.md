@@ -97,3 +97,11 @@ Two single cycles requested by the user.
 - **Simulation:** 16/20 to 17/20 (new goal `zip-shows-progress`, which failed before). No other goal changed.
 - **Review:** approved. Follow-ups: `zip-close-asks`, `zip-cancel`.
 - **For you to decide:** nothing.
+
+### Cycle 2, 23:58: export-size
+- **Operator notices:** a "PNG size" choice above the export buttons: the design's own size, or twice that (still the default). It applies to single, preview and ZIP export, and is saved with the event.
+- **Measured:** 100 cards of 1080 × 2048, same fixtures as before: 27.1s to 9.6s, ZIP 502MB to 148MB, peak memory 1073MB to 386MB.
+- **Simulation:** 17/21 to 18/21 (new goal `export-size-choice`, which failed before). No other goal changed.
+- **Review:** approved. Follow-up: `export-size-undo`.
+- **For you to decide:** nothing.
+- **Run ended.** Still failing: `large-background-accepted`, `transparent-photo-kept`, `photos-match-filenames`.
