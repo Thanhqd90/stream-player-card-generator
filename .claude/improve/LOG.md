@@ -47,3 +47,5 @@ At most 6 cycles, 45 minutes apart.
 - **Tried on a real design from the user** (1080 × 2048), with the sample text covered in a temporary copy: size, positions and text colour were right. It showed that long text came out too small, which is fixed. The image is not in the repository.
 - **Review:** changes requested, then approved. Fixed: Ctrl+Z while drawing reverted the player import behind the dialog, and the preview cropped large cards. Follow-ups: `design-export-load`, `second-photo-field`, `design-dialog-keys`, `design-box-style`.
 - **For you to decide:** `design-sample-text`: can you get designs without sample text?
+
+- **Decided by the user, 2026-12-27:** no blank version of the design exists, so `design-sample-text` now comes before `fields-from-spreadsheet`.
