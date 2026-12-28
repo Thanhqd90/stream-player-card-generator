@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Player } from "../types/player";
+import { FieldDefinition, Player } from "../types/player";
 import { SavedEvent } from "../types/event";
 import {
   saveEventToStorage,
@@ -222,10 +222,11 @@ export function useEventManager() {
   );
 
   const importPlayers = useCallback(
-    (importedPlayers: Player[]) => {
+    (importedPlayers: Player[], fields: FieldDefinition[]) => {
       if (!event) return;
 
       updateEvent({
+        fields,
         players: [...event.players, ...importedPlayers],
       });
 

@@ -54,6 +54,8 @@ async function makeFixtures() {
   const file = (n) => path.join(DIR, n);
   await writeFile(file("labels.csv"), toCsv([labels, ...rows]));
   await writeFile(file("ids.csv"), toCsv([ids, ...rows]));
+  await writeFile(file("extra.csv"), toCsv([[...labels, "Team", "E-mail"],
+    ...rows.map((r, i) => [...r, `Team ${i % 8}`, `player${i}@example.com`])]));
   await writeFile(file("messy.csv"), "\ufeff" + toCsv([messy, ...rows, messy.map(() => "")]));
   const photos = handles.map((h) =>
     path.join(DIR, "photos", `${h.trim().replace(/[\\/:*?"<>|]/g, "-")}.jpg`));
@@ -115,8 +117,14 @@ async function open(browser, init, arg) {
   return page;
 }
 
-async function importCsv(page, csv) {
+// `choices` says what the operator picks for columns the app does not recognise.
+async function importCsv(page, csv, choices) {
   await page.setInputFiles("#csv-file", csv);
+  if (choices) {
+    for (const [column, label] of Object.entries(choices))
+      await page.getByLabel(`Column "${column}"`).selectOption({ label }, { timeout: 3000 });
+    await page.getByRole("button", { name: /^Import \d+ player/ }).click();
+  }
   await page.getByText(/imported \d+ player|failed|No valid players/i).first()
     .waitFor({ timeout: 15000 });
   return (await stored(page)).players;
@@ -146,17 +154,35 @@ async function spreadsheets(browser, fx) {
     }));
     return Object.entries(lost).map(([id, n]) => `${id} (${n})`).join(", ");
   };
-  for (const [id, csv] of [["csv-label-headers", "labels.csv"],
-    ["csv-readme-headers", "ids.csv"], ["csv-unfamiliar-headers", "messy.csv"]]) {
+  for (const [id, csv, choices] of [["csv-label-headers", "labels.csv"],
+    ["csv-readme-headers", "ids.csv"],
+    ["csv-unfamiliar-headers", "messy.csv", { "Gamer Tag": "Handle", City: "Location" }]]) {
     await mustRun(id, async () => {
       const page = await open(browser);
-      const players = await importCsv(page, fx.file(csv));
+      const players = await importCsv(page, fx.file(csv), choices);
       const lost = lostCells(players);
       goal(id, players.length === COUNT && !lost,
         `${players.length}/${COUNT} players imported${lost ? `, lost: ${lost}` : ""}`);
       await page.context().close();
     });
   }
+  await mustRun("csv-creates-fields", async () => {
+    const page = await open(browser);
+    const before = await stored(page);
+    const players = await importCsv(page, fx.file("extra.csv"),
+      { Team: 'New field "Team"', "E-mail": "Do not import" });
+    const { fields } = await stored(page);
+    const team = fields.find((f) => f.label === "Team");
+    const filled = team && players.every((p, i) => p.values[team.id] === `Team ${i % 8}`);
+    const leaked = JSON.stringify(players).includes("@example.com");
+    await page.getByRole("button", { name: /Undo/ }).click();
+    const undone = await stored(page);
+    const restored = !undone.players.length && undone.fields.length === before.fields.length;
+    goal("csv-creates-fields", players.length === COUNT && !lostCells(players) && filled && !leaked &&
+      fields.length === before.fields.length + 1 && restored,
+      `new field filled: ${!!filled}, skipped column left out: ${!leaked}, one undo restores: ${restored}`);
+    await page.context().close();
+  });
 }
 
 async function photosSurviveReload(browser, fx) {

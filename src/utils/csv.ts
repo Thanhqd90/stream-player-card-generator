@@ -1,102 +1,138 @@
 import Papa from "papaparse";
 import { Player, FieldDefinition } from "../types/player";
+import { createFieldId } from "./fieldIds";
 
-export function parseCsvToPlayers(
-  csvContent: string,
-  fields: FieldDefinition[],
-): {
-  players: Player[];
-  errors: string[];
-} {
-  const players: Player[] = [];
-  const errors: string[] = [];
+export interface CsvTable {
+  headers: string[];
+  rows: Record<string, string>[];
+  /** Columns that hold data but have no name, so they were left out. */
+  unnamedColumns: number;
+}
 
-  Papa.parse(csvContent, {
-    header: true,
-    skipEmptyLines: true,
-    complete: (results) => {
-      const data = results.data as any[];
+// What to do with a column: fill the field with this id, or one of these.
+export const NEW_FIELD = "__new_field__";
+export const SKIP_COLUMN = "__skip_column__";
+export type ColumnTargets = Record<string, string>;
 
-      if (data.length === 0) {
-        errors.push("CSV file appears to be empty");
-        return;
+export function readCsv(csvContent: string): CsvTable {
+  // Papa Parse's own header option invents names such as "_1" for empty header
+  // cells, which spreadsheets often export, so the header row is read here.
+  const { data } = Papa.parse<string[]>(csvContent, {
+    skipEmptyLines: "greedy",
+  });
+  const [headerRow = [], ...body] = data;
+  const names = headerRow.map((name) => name.trim());
+
+  const columns: { header: string; index: number }[] = [];
+  names.forEach((name, index) => {
+    if (!name) return;
+    let header = name;
+    if (names.indexOf(name) !== index) {
+      for (let n = 2; names.includes(header) || columns.some((c) => c.header === header); n++) {
+        header = `${name} (${n})`;
       }
-
-      // Check for required headers (case-insensitive)
-      const headers = Object.keys(data[0] || {});
-      const normalizedHeaders = headers.map((h) => h.toLowerCase().trim());
-
-      const requiredFields = fields.filter((f) => f.required);
-      const missingHeaders = requiredFields.filter(
-        (field) => !normalizedHeaders.includes(field.id.toLowerCase()),
-      );
-
-      if (missingHeaders.length > 0) {
-        errors.push(
-          `Missing required columns: ${missingHeaders.map((f) => f.label).join(", ")}. ` +
-            `Found columns: ${headers.join(", ")}. ` +
-            `Expected: ${fields.map((f) => f.label).join(", ")}`,
-        );
-        return;
-      }
-
-      // Create a mapping for case-insensitive column access using field labels
-      const headerMap: Record<string, string> = {};
-      headers.forEach((header) => {
-        headerMap[header.toLowerCase().trim()] = header;
-      });
-
-      data.forEach((row, index) => {
-        try {
-          // Skip rows where all required fields are empty
-          const isEmptyRow = requiredFields.every((field) => {
-            // Match on field label (what's in the CSV header) instead of field.id
-            const actualHeader = headerMap[field.label.toLowerCase().trim()];
-            return (
-              !row[actualHeader] || String(row[actualHeader]).trim() === ""
-            );
-          });
-
-          if (isEmptyRow) {
-            return;
-          }
-
-          const playerValues: Record<string, string> = {};
-
-          fields.forEach((field) => {
-            // Skip image fields in CSV import - they require manual upload
-            if (field.type === "image") {
-              playerValues[field.id] = "";
-              return;
-            }
-
-            // Match on field label (what's in the CSV header) instead of field.id
-            const actualHeader = headerMap[field.label.toLowerCase().trim()];
-            let value = String(row[actualHeader] || "").trim();
-
-            // Handle special cases
-            if (field.type === "textarea") {
-              value = value.replace(/\\n/g, "\n"); // Preserve line breaks
-            }
-
-            playerValues[field.id] = value;
-          });
-
-          const player: Player = {
-            id: crypto.randomUUID(),
-            values: playerValues,
-          };
-
-          players.push(player);
-        } catch (error) {
-          errors.push(`Error parsing row ${index + 1}: ${error}`);
-        }
-      });
-    },
-    error: (error: any) => {
-      errors.push(`CSV parsing error: ${error.message}`);
-    },
+    }
+    columns.push({ header, index });
   });
 
-  return { players, errors };
+  if (columns.length === 0 || body.length === 0) {
+    throw new Error(
+      "The file has no players. It needs a row with column names and at least one row below it",
+    );
+  }
+
+  const width = Math.max(...data.map((row) => row.length));
+  const unnamedColumns = Array.from({ length: width }, (_, i) => i).filter(
+    (i) => !names[i] && body.some((row) => row[i]?.trim()),
+  ).length;
+
+  return {
+    headers: columns.map(({ header }) => header),
+    rows: body.map((row) =>
+      Object.fromEntries(
+        columns.map(({ header, index }) => [header, row[index] ?? ""]),
+      ),
+    ),
+    unnamedColumns,
+  };
+}
+
+// Ignores case, spaces and punctuation: "Fun Fact", "funFact" and "fun_fact"
+// are the same name.
+const simplify = (name: string) =>
+  name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "") ||
+  name.trim().toLowerCase();
+
+// Finds the columns named after a field. Each field is matched at most once.
+export function matchColumns(
+  headers: string[],
+  fields: FieldDefinition[],
+): ColumnTargets {
+  const targets: ColumnTargets = {};
+  for (const header of headers) {
+    const name = simplify(header);
+    const field = fields.find(
+      ({ id, label }) =>
+        (simplify(id) === name || simplify(label) === name) &&
+        !Object.values(targets).includes(id),
+    );
+    if (field) targets[header] = field.id;
+  }
+  return targets;
+}
+
+function readValue(raw: string | undefined, type: FieldDefinition["type"]) {
+  const value = (raw ?? "").trim();
+  // A spreadsheet can only hold a photo as a data URL, not as a file name.
+  if (type === "image") return value.startsWith("data:image/") ? value : "";
+  if (type === "textarea") return value.replace(/\\n/g, "\n");
+  return value;
+}
+
+export function createPlayersFromCsv(
+  { headers, rows }: CsvTable,
+  targets: ColumnTargets,
+  fields: FieldDefinition[],
+): { players: Player[]; fields: FieldDefinition[]; skippedRows: number } {
+  const allFields = [...fields];
+  const columns: { header: string; field: FieldDefinition }[] = [];
+
+  for (const header of headers) {
+    const target = targets[header] ?? SKIP_COLUMN;
+    if (target === SKIP_COLUMN) continue;
+
+    let field = allFields.find(({ id }) => id === target);
+    if (target === NEW_FIELD) {
+      const isLong = rows.some((row) => {
+        const value = row[header] ?? "";
+        return value.includes("\n") || value.length > 60;
+      });
+      field = {
+        id: createFieldId(header, allFields),
+        label: header.trim(),
+        type: isLong ? "textarea" : "text",
+      };
+      allFields.push(field);
+    }
+    if (field) columns.push({ header, field });
+  }
+
+  const required = allFields.filter((field) => field.required);
+  const players: Player[] = [];
+  for (const row of rows) {
+    const values = Object.fromEntries(allFields.map(({ id }) => [id, ""]));
+    for (const { header, field } of columns) {
+      values[field.id] = readValue(row[header], field.type);
+    }
+    // Rows without a name or any content are notes or leftovers, not players.
+    const mustHave = required.length > 0 ? required : allFields;
+    if (mustHave.every(({ id }) => !values[id])) continue;
+    players.push({ id: crypto.randomUUID(), values });
+  }
+
+  return {
+    players,
+    fields: allFields,
+    skippedRows: rows.length - players.length,
+  };
 }

@@ -1,5 +1,6 @@
 import { FieldDefinition } from "../types/player";
 import { CardTemplate, TemplateElement } from "../types/template";
+import { createFieldId } from "./fieldIds";
 import { clampElementToBounds } from "./templateSize";
 
 // An area the operator drew on the design, in card pixels.
@@ -27,15 +28,6 @@ const clamp = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, value));
 
 const normalizeLabel = (label: string) => label.trim().toLowerCase();
-
-function createFieldId(label: string, fields: FieldDefinition[]): string {
-  const base = normalizeLabel(label).replace(/\s+/g, "_");
-  let id = base;
-  for (let n = 2; fields.some((field) => field.id === id); n++) {
-    id = `${base}_${n}`;
-  }
-  return id;
-}
 
 function createElement(
   box: DesignBox,

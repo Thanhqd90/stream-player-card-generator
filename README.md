@@ -135,7 +135,7 @@ Each template element supports:
 
 ## CSV Import Format
 
-CSV files should include headers matching your field IDs:
+The first row holds the column names. A column fills a field when it has the field's label or ID, ignoring case, spaces and punctuation. For every other column you choose whether it becomes a new field, fills an existing one, or is left out:
 
 ```
 handle,pronouns,seed,location,achievement1,achievement2,achievement3,funFact,playerPhoto
@@ -176,7 +176,7 @@ The app is fully client-side and requires no backend services.
 
 ## CSV Format
 
-Your CSV file should have these columns (case-sensitive):
+The default fields are:
 
 - `handle` - Player's display name
 - `pronouns` - Player's pronouns (optional)

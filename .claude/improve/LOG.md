@@ -57,3 +57,16 @@ At most 7 cycles (raised from 6 by the user on 2026-12-27), 45 minutes apart.
 - **Tried on the user's real design**, unedited this time: all sample text and the photo were covered without visible traces.
 - **Review:** approved. Follow-ups: `design-cover-color`, and more detail on `design-dialog-keys`.
 - **For you to decide:** nothing.
+
+### Cycle 7, 2026-12-27 21:51: fields-from-spreadsheet
+- Started early at the user's request.
+- **Operator notices:** spreadsheet columns fill the matching fields however they are written. For every other column they choose: a new field, an existing field, or leave it out. Players and new fields are one undo step.
+- **Simulation:** 13/18 to 16/19 (`csv-readme-headers`, `csv-unfamiliar-headers`, new goal `csv-creates-fields`). `csv-unfamiliar-headers` now chooses a field for two columns, because the interface has that step now; it still checks every cell. Lint errors 16 to 14.
+- **Review:** changes requested, then approved. Fixed: empty header cells became junk fields named `_1` and `_2`. Follow-ups: `csv-broken-files`, `csv-photo-column`.
+- **For you to decide:** nothing.
+
+### Run ended, 2026-12-27: 7 of 7 cycles done
+- Simulation 2/10 at the start, 16/19 now. Lint errors 17 to 14. Unit tests 0 to 25.
+- Still failing: `large-background-accepted`, `transparent-photo-kept`, `photos-match-filenames`. All three are in the backlog.
+- Before relying on it at an event: try a full ZIP export with a real design (`design-export-load`), and install the Next.js security update (`security-updates`).
+- Everything is on the local `auto-improve` branch. Nothing was pushed or merged.
