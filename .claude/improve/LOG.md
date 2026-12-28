@@ -1,0 +1,131 @@
+# Improvement log
+
+Written by `improve-step`, newest run last.
+
+Starting point, 2026-12-25: simulation 2/10, lint errors 17, no unit tests.
+
+## Run 2026-12-25
+
+At most 7 cycles (raised from 6 by the user on 2026-12-27), 45 minutes apart.
+
+### Cycle 1, 18:48: save-warning
+- **Operator notices:** a red banner when the browser could not save the event, with a button to export it. Before, the work was lost silently on reload.
+- **Simulation:** 2/10 to 3/10 (`save-failure-is-visible`). First unit test added.
+- **Review:** approved. Follow-ups added to the backlog: `unsaved-close`, and more detail on `last-saved`. The reviewer also raised unreadable saved events being overwritten, which `save-capacity` already covers.
+- **For you to decide:** nothing.
+
+### Cycle 2, 2026-12-27 21:10: save-capacity
+- The loop was paused from 25 to 27 December, so this cycle started about two days late.
+- **Operator notices:** 100 players with photos survive a reload. Events from older versions still open, and the old localStorage copy is kept as a backup.
+- **Simulation:** 3/10 to 5/11 (`photos-survive-reload`, plus the new goal `old-save-still-opens`). The storage helpers now read IndexedDB, and `save-failure-is-visible` now forces a full disk. Lint errors 17 to 16.
+- **Review:** approved. Follow-ups: `damaged-event`, `two-tabs`, and more detail on `unsaved-close`.
+- **Known gap:** closing the tab while a large save is still being written can lose the last change. `unsaved-close` is next.
+- **For you to decide:** nothing.
+
+### Cycle 3, 2026-12-27 21:28: unsaved-close
+- Started early at the user's request.
+- **Operator notices:** the browser asks before closing or reloading the tab while a change is still being saved or could not be saved. It stays quiet when everything is saved.
+- **Simulation:** 5/11 to 6/12 (new goal `unsaved-close-asks`, which failed before the fix). The simulation now records close prompts by type, because they have no text.
+- **Review:** approved. Follow-up: `unsubmitted-form`.
+- **For you to decide:** nothing.
+
+### Cycle 4, 2026-12-27 21:32: zip-renderer
+- Started early at the user's request.
+- **Operator notices:** cards in the ZIP look exactly like the preview, including layers, opacity, text styling, logos and image fit. Cards that could not be exported are listed by player.
+- **Simulation:** 6/12 to 8/13. The test card is now more realistic (photo, background, logo, layers), which raised the measured difference to 5.90% before the fix; it is 0.00% after. New goal `zip-names-failed-cards`, which failed before the fix.
+- **Review:** approved. Follow-ups: `zip-progress`, `zip-broken-art`, `zip-name-case`.
+- **For you to decide:** `fields-from-design` and `fields-from-spreadsheet`, the idea you added: which file type do the designs come in, and should the spreadsheet be able to create fields too?
+
+### Decisions by the user, 2026-12-27
+- Designs come as PNG. Build the draw-boxes version of `fields-from-design` in the next cycle.
+- The spreadsheet should also be able to create fields. `csv-headers` is now part of `fields-from-spreadsheet`, because both need the same column matching.
+
+### Cycle 5, 2026-12-27 21:39: fields-from-design
+- Started early at the user's request.
+- **Operator notices:** on Setup, upload the card design and draw a box where each piece of information goes. The card takes the size of the image, and each box becomes a field in that place. The preview now shows the whole card at any size.
+- **Simulation:** 8/13 to 12/17 (new goals `fields-from-design`, `design-replace-asks`, `design-undo-is-safe`, `preview-shows-whole-card`). Failing simulation steps now stop after 8 seconds instead of 30.
+- **Tried on a real design from the user** (1080 × 2048), with the sample text covered in a temporary copy: size, positions and text colour were right. It showed that long text came out too small, which is fixed. The image is not in the repository.
+- **Review:** changes requested, then approved. Fixed: Ctrl+Z while drawing reverted the player import behind the dialog, and the preview cropped large cards. Follow-ups: `design-export-load`, `second-photo-field`, `design-dialog-keys`, `design-box-style`.
+- **For you to decide:** `design-sample-text`: can you get designs without sample text?
+
+- **Decided by the user, 2026-12-27:** no blank version of the design exists, so `design-sample-text` now comes before `fields-from-spreadsheet`.
+
+### Cycle 6, 2026-12-27 21:47: design-sample-text
+- Started early at the user's request.
+- **Operator notices:** when drawing a box on a design, the sample text or photo underneath disappears, covered with the color around it. This can be turned off or recolored per box, and "No field, only cover" hides something without adding a field.
+- **Simulation:** 12/17 to 13/18 (new goal `design-covers-sample-text`).
+- **Tried on the user's real design**, unedited this time: all sample text and the photo were covered without visible traces.
+- **Review:** approved. Follow-ups: `design-cover-color`, and more detail on `design-dialog-keys`.
+- **For you to decide:** nothing.
+
+### Cycle 7, 2026-12-27 21:51: fields-from-spreadsheet
+- Started early at the user's request.
+- **Operator notices:** spreadsheet columns fill the matching fields however they are written. For every other column they choose: a new field, an existing field, or leave it out. Players and new fields are one undo step.
+- **Simulation:** 13/18 to 16/19 (`csv-readme-headers`, `csv-unfamiliar-headers`, new goal `csv-creates-fields`). `csv-unfamiliar-headers` now chooses a field for two columns, because the interface has that step now; it still checks every cell. Lint errors 16 to 14.
+- **Review:** changes requested, then approved. Fixed: empty header cells became junk fields named `_1` and `_2`. Follow-ups: `csv-broken-files`, `csv-photo-column`.
+- **For you to decide:** nothing.
+
+### Run ended, 2026-12-27: 7 of 7 cycles done
+- Simulation 2/10 at the start, 16/19 now. Lint errors 17 to 14. Unit tests 0 to 25.
+- Still failing: `large-background-accepted`, `transparent-photo-kept`, `photos-match-filenames`. All three are in the backlog.
+- Before relying on it at an event: try a full ZIP export with a real design (`design-export-load`), and install the Next.js security update (`security-updates`).
+- Everything is on the local `auto-improve` branch. Nothing was pushed or merged.
+
+## Run 2026-12-27, evening
+
+Two single cycles requested by the user.
+
+### Cycle 1, 21:55: security-updates
+- **Changed:** `next` and `eslint-config-next` 16.2.4 to 16.5.3, `papaparse` 5.5.3 to 5.7.2. This removes their critical and high advisories, including remote code execution on Next.js servers running on Windows.
+- **Operator notices:** nothing. Simulation 16/19 before and after.
+- **Review:** approved. Follow-ups: `tool-security-updates`, `agents-file`.
+- **For you to decide:** nothing.
+
+### Cycle 2, 21:58: design-export-load
+- A measurement only: no app code changed, so there was no review.
+- **Result:** 100 cards of 1080 × 2048 with a photo each export in 27 seconds. All 100 were in the ZIP, and the first and last had the right size. Peak memory about 1GB, ZIP 502MB.
+- The test photos were random noise, the worst case for file size. A card made from the user's real design was 3.4MB, so expect roughly 300 to 350MB.
+- **Follow-ups:** `export-size`, `zip-memory`. `zip-progress` matters more now: 27 seconds pass without any sign of progress.
+- **Run ended.**
+
+## Run 2026-12-27, night
+
+Two single cycles requested by the user.
+
+### Cycle 1, 23:50: zip-progress
+- **Operator notices:** the ZIP button counts "Exporting 37 of 100...", then says "Creating the ZIP file...". Leaving the tab and coming back shows the running export and no longer allows a second one.
+- **Simulation:** 16/20 to 17/20 (new goal `zip-shows-progress`, which failed before). No other goal changed.
+- **Review:** approved. Follow-ups: `zip-close-asks`, `zip-cancel`.
+- **For you to decide:** nothing.
+
+### Cycle 2, 23:58: export-size
+- **Operator notices:** a "PNG size" choice above the export buttons: the design's own size, or twice that (still the default). It applies to single, preview and ZIP export, and is saved with the event.
+- **Measured:** 100 cards of 1080 × 2048, same fixtures as before: 27.1s to 9.6s, ZIP 502MB to 148MB, peak memory 1073MB to 386MB.
+- **Simulation:** 17/21 to 18/21 (new goal `export-size-choice`, which failed before). No other goal changed.
+- **Review:** approved. Follow-up: `export-size-undo`.
+- **For you to decide:** nothing.
+- **Run ended.** Still failing: `large-background-accepted`, `transparent-photo-kept`, `photos-match-filenames`.
+
+## Run 2026-12-28
+
+Three single cycles requested by the user: the three goals that still fail.
+
+### Cycle 1, 06:55: photo-names
+- **Operator notices:** photos match whatever stands in for characters like `/` or `"`. Every unused file has a reason, and players still without a photo are listed after an upload.
+- **Behavior change:** if two players share a handle, their photo is skipped with a reason. Before, the last of them silently got it.
+- **Simulation:** 18/22 to 20/22 (`photos-match-filenames`, new goal `missing-photos-listed`). The photo upload there now also includes an unreadable HEIC file.
+- **Review:** changes requested, then approved. Fixed: an unreadable `Alex.heic` kept `Alex.jpg` from being used. Follow-up: `photo-help`.
+- **For you to decide:** nothing.
+
+### Cycle 2, 07:10: transparency
+- **Operator notices:** cut-out photos and logos keep their transparent background, from the bulk upload and from the crop dialog. File sizes stay about the same (141KB, was 135KB as JPEG).
+- **Simulation:** 20/22 to 21/22. `transparent-photo-kept` is stricter now: it checks real pixels, for both ways to add a photo.
+- **Review:** approved. Follow-up: `transparency-safari`.
+- **For you to decide:** nothing. Cut-outs imported before this fix need to be uploaded again.
+
+### Cycle 3, 07:20: large-art
+- **Operator notices:** the Card Background upload has no 5MB limit any more, and keeps art sharp up to 2400px (was shrunk to 1200px).
+- **Simulation:** 21/22 to 22/22. `large-background-accepted` is stricter now: the art must keep its full size.
+- **Review:** approved. Follow-up: `background-retry`.
+- **For you to decide:** nothing. Backgrounds uploaded there before this fix stay at 1200px until they are uploaded again.
+- **Run ended.** All 22 goals pass. Nothing was pushed or merged.

@@ -4,10 +4,8 @@ import {
   compressImageDataUrl,
   getDataUrlSizeKB,
 } from "../utils/imageCompression";
-import { getImageDimensions } from "../utils/templateSize";
+import { getImageDimensions, MAX_CARD_SIDE } from "../utils/templateSize";
 import { PLACEHOLDER_BACKGROUNDS } from "../utils/placeholderBackgrounds";
-
-const MAX_MATCHED_DIMENSION = 2400;
 
 interface BackgroundUploaderProps {
   backgroundImage?: string;
@@ -45,12 +43,6 @@ const BackgroundUploader: React.FC<BackgroundUploaderProps> = ({
       return;
     }
 
-    // Validate file size (max 5MB)
-    if (file.size > 5 * 1024 * 1024) {
-      alert("Image file size must be less than 5MB");
-      return;
-    }
-
     setIsCompressing(true);
     setDetectedSize(null);
 
@@ -60,12 +52,12 @@ const BackgroundUploader: React.FC<BackgroundUploaderProps> = ({
         const originalDataUrl = e.target?.result as string;
         const originalSizeKB = getDataUrlSizeKB(originalDataUrl);
 
-        // Compress the image
+        // Large art is fine: it is shrunk to the largest card size
         const compressedDataUrl = await compressImageDataUrl(
           originalDataUrl,
-          1200, // max width
-          1200, // max height
-          0.7, // quality (0-1, lower = more compression)
+          MAX_CARD_SIDE,
+          MAX_CARD_SIDE,
+          0.9, // quality (0-1, lower = more compression)
         );
 
         const compressedSizeKB = getDataUrlSizeKB(compressedDataUrl);
@@ -88,7 +80,7 @@ const BackgroundUploader: React.FC<BackgroundUploaderProps> = ({
         }
       } catch (error) {
         alert(
-          `Failed to compress image: ${error instanceof Error ? error.message : "Unknown error"}`,
+          `This background could not be opened: ${error instanceof Error ? error.message : "Unknown error"}. Try exporting it again as a PNG or JPG.`,
         );
       } finally {
         setIsCompressing(false);
@@ -110,8 +102,8 @@ const BackgroundUploader: React.FC<BackgroundUploaderProps> = ({
     const { width, height } = detectedSize;
     const longestSide = Math.max(width, height);
     const scale =
-      longestSide > MAX_MATCHED_DIMENSION
-        ? MAX_MATCHED_DIMENSION / longestSide
+      longestSide > MAX_CARD_SIDE
+        ? MAX_CARD_SIDE / longestSide
         : 1;
     onMatchCanvasSize(Math.round(width * scale), Math.round(height * scale));
   };
@@ -204,7 +196,9 @@ const BackgroundUploader: React.FC<BackgroundUploaderProps> = ({
 
         <div className={`text-sm ${themeClasses.muted}`}>
           <p>Supported formats: JPG, PNG, GIF, WebP</p>
-          <p>Maximum file size: 5MB (will be compressed for storage)</p>
+          <p>
+            Images larger than {MAX_CARD_SIDE}px are scaled down for storage
+          </p>
           <p>The background will be scaled to fit the card dimensions.</p>
         </div>
 

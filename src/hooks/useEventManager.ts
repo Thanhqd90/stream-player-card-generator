@@ -1,10 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Player } from "../types/player";
+import { FieldDefinition, Player } from "../types/player";
 import { SavedEvent } from "../types/event";
 import {
   saveEventToStorage,
   loadEventFromStorage,
-  clearEventFromStorage,
+  hasUnsavedChanges,
 } from "../utils/storage";
 import { createDefaultEvent } from "../utils/defaultEvent";
 
@@ -21,19 +21,20 @@ export function useEventManager() {
   const [redoStack, setRedoStack] = useState<SavedEvent[]>([]);
   const lastHistoryPushRef = useRef(0);
 
-  // Load event from localStorage on mount
+  // Load the saved event on mount
   useEffect(() => {
-    const savedEvent = loadEventFromStorage();
-    if (savedEvent) {
-      setEvent(savedEvent);
-      setSelectedPlayerId(savedEvent.selectedPlayerId || null);
-    } else {
-      const defaultEvent = createDefaultEvent();
-      setEvent(defaultEvent);
-    }
+    let cancelled = false;
+    loadEventFromStorage().then((savedEvent) => {
+      if (cancelled) return;
+      setEvent(savedEvent ?? createDefaultEvent());
+      setSelectedPlayerId(savedEvent?.selectedPlayerId || null);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // Auto-save to localStorage whenever event changes
+  // Auto-save whenever event changes
   useEffect(() => {
     if (event) {
       const updatedEvent = {
@@ -44,6 +45,15 @@ export function useEventManager() {
       saveEventToStorage(updatedEvent);
     }
   }, [event, selectedPlayerId]);
+
+  // Have the browser ask before closing or reloading would lose changes
+  useEffect(() => {
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (hasUnsavedChanges()) e.preventDefault();
+    };
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, []);
 
   const selectedPlayer =
     event?.players.find((p) => p.id === selectedPlayerId) || null;
@@ -212,10 +222,11 @@ export function useEventManager() {
   );
 
   const importPlayers = useCallback(
-    (importedPlayers: Player[]) => {
+    (importedPlayers: Player[], fields: FieldDefinition[]) => {
       if (!event) return;
 
       updateEvent({
+        fields,
         players: [...event.players, ...importedPlayers],
       });
 
@@ -273,7 +284,6 @@ export function useEventManager() {
       )
     ) {
       if (event) pushHistorySnapshot(event, true);
-      clearEventFromStorage();
       const defaultEvent = createDefaultEvent();
       setEvent(defaultEvent);
       setSelectedPlayerId(null);

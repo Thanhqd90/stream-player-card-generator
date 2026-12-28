@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState, useCallback } from "react";
 import { themeClasses } from "../utils/themeClasses";
+import { canvasToDataUrl } from "../utils/imageCompression";
 
 interface ImageCropperProps {
   imageSrc: string;
@@ -144,7 +145,7 @@ const ImageCropper: React.FC<ImageCropperProps> = ({
       outputWidth,
       outputHeight,
     );
-    onCropComplete(canvas.toDataURL("image/jpeg", 0.9));
+    onCropComplete(canvasToDataUrl(canvas, 0.9));
   }, [naturalSize, baseScale, zoom, position, frameWidth, frameHeight, aspectRatio, onCropComplete]);
 
   return (

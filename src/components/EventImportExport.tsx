@@ -1,7 +1,6 @@
 import React, { useState, useRef } from "react";
 import { SavedEvent } from "../types/event";
-import { generateEventJsonFileName } from "../utils/fileNames";
-import { saveAs } from "file-saver";
+import { downloadEventJson } from "../utils/exportEvent";
 import { themeClasses } from "../utils/themeClasses";
 
 interface EventImportExportProps {
@@ -18,18 +17,6 @@ const EventImportExport: React.FC<EventImportExportProps> = ({
   const [isImporting, setIsImporting] = useState(false);
   const [importMessage, setImportMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-
-  const handleExportJson = () => {
-    try {
-      const jsonContent = JSON.stringify(event, null, 2);
-      const blob = new Blob([jsonContent], { type: "application/json" });
-      saveAs(blob, generateEventJsonFileName(event));
-    } catch (error) {
-      alert(
-        `Export failed: ${error instanceof Error ? error.message : "Unknown error"}`,
-      );
-    }
-  };
 
   const handleImportJson = async (
     event: React.ChangeEvent<HTMLInputElement>,
@@ -131,7 +118,7 @@ const EventImportExport: React.FC<EventImportExportProps> = ({
         {/* Export JSON */}
         <div>
           <button
-            onClick={handleExportJson}
+            onClick={() => downloadEventJson(event)}
             className={`w-full px-4 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500 transition-colors ${themeClasses.button.primary.replace("bg-blue-600", "bg-green-600").replace("hover:bg-blue-700", "hover:bg-green-700").replace("focus:ring-blue-500", "focus:ring-green-500")}`}
           >
             Export Event JSON

@@ -1,5 +1,8 @@
 import { CardTemplate, TemplateElement } from "../types/template";
 
+// Longest side of a card, and of the artwork stored for it.
+export const MAX_CARD_SIDE = 2400;
+
 // Clamp an element's position/size to fit within the given canvas bounds.
 export function clampElementToBounds(
   element: TemplateElement,

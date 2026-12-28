@@ -1,16 +1,18 @@
 "use client";
 
 import React, { useState } from "react";
-import PlayerCard from "../components/PlayerCard";
+import CardPreview from "../components/CardPreview";
 import DynamicPlayerForm from "../components/DynamicPlayerForm";
 import PlayerList from "../components/PlayerList";
 import CsvImporter from "../components/CsvImporter";
 import BulkPhotoImporter from "../components/BulkPhotoImporter";
 import EventImportExport from "../components/EventImportExport";
-import ExportButtons from "../components/ExportButtons";
+import ExportButtons, { ZipProgress } from "../components/ExportButtons";
 import FieldManager from "../components/FieldManager";
 import TemplateEditor from "../components/TemplateEditor";
 import BackgroundUploader from "../components/BackgroundUploader";
+import SaveWarning from "../components/SaveWarning";
+import DesignSetup from "../components/DesignSetup";
 import ThemeToggle from "../components/ThemeToggle";
 import { ThemeProvider } from "../contexts/ThemeContext";
 import { themeClasses } from "../utils/themeClasses";
@@ -44,6 +46,7 @@ export default function Home() {
   } = useEventManager();
 
   const [activeTab, setActiveTab] = useState<TabType>("setup");
+  const [zipProgress, setZipProgress] = useState<ZipProgress | null>(null);
   const [editingPlayer, setEditingPlayer] = useState<string | null>(null);
 
   React.useEffect(() => {
@@ -117,6 +120,8 @@ export default function Home() {
   return (
     <ThemeProvider>
       <div className={`min-h-screen ${themeClasses.page}`}>
+        <SaveWarning event={event} />
+
         {/* Header */}
         <header
           className={`${themeClasses.panel} shadow-sm border-b border-slate-200 dark:border-slate-800`}
@@ -190,6 +195,11 @@ export default function Home() {
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
               {/* Left Column - Event Management */}
               <div className="space-y-6">
+                <DesignSetup
+                  fields={event.fields}
+                  template={event.template}
+                  onApply={updateEvent}
+                />
                 <EventImportExport
                   event={event}
                   onImportEvent={importEvent}
@@ -301,7 +311,7 @@ export default function Home() {
                   </h3>
                   <div className="flex justify-center">
                     {selectedPlayer ? (
-                      <PlayerCard
+                      <CardPreview
                         player={selectedPlayer}
                         template={event.template}
                       />
@@ -335,6 +345,11 @@ export default function Home() {
                   players={event.players}
                   template={event.template}
                   event={event}
+                  onExportScaleChange={(exportScale) =>
+                    updateEvent({ exportScale })
+                  }
+                  zipProgress={zipProgress}
+                  onZipProgress={setZipProgress}
                 />
               </div>
             </div>

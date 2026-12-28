@@ -6,6 +6,8 @@ export interface ImportedFont {
   url: string;
 }
 
+export type ExportScale = 1 | 2;
+
 export interface SavedEvent {
   version: number;
   id: string;
@@ -17,4 +19,7 @@ export interface SavedEvent {
   players: Player[];
   fonts: ImportedFont[];
   selectedPlayerId?: string;
+  // Exported PNG size relative to the template. Missing means 2, the size used
+  // before this could be chosen.
+  exportScale?: ExportScale;
 }

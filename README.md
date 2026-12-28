@@ -15,7 +15,7 @@ A Next.js application for generating customizable player cards for rhythm game e
 - **PNG Export**: Export individual player cards as PNG images
 - **ZIP Export**: Export all player cards as a ZIP archive
 - **Preview in New Tab**: View full-size card previews in new browser tabs
-- **Event Persistence**: Auto-save events to localStorage
+- **Event Persistence**: Auto-save events in the browser
 - **Event Import/Export**: Import and export complete events as JSON files
 - **Responsive Design**: Works on desktop and mobile devices
 
@@ -87,6 +87,8 @@ src/
 
 ### Event Settings Tab
 
+- **Start from your design**: Upload a card design and draw a box where each piece of information goes. The card takes the size of the image and each box becomes a field
+
 - **Event Name**: Change the event name (used for file naming)
 - **Background Upload**: Upload background images for cards
 - **Event Import/Export**: Save and load complete events as JSON
@@ -118,7 +120,8 @@ src/
 - **Card Preview**: See how cards look with current template
 - **PNG Preview**: Open full-size preview in new tab
 - **Individual Export**: Download single player cards
-- **Batch Export**: Download all cards as ZIP archive
+- **Batch Export**: Download all cards as ZIP archive, with progress
+- **PNG Size**: Export at the design's own size, or at twice that size
 
 ## Template Element Properties
 
@@ -133,7 +136,7 @@ Each template element supports:
 
 ## CSV Import Format
 
-CSV files should include headers matching your field IDs:
+The first row holds the column names. A column fills a field when it has the field's label or ID, ignoring case, spaces and punctuation. For every other column you choose whether it becomes a new field, fills an existing one, or is left out:
 
 ```
 handle,pronouns,seed,location,achievement1,achievement2,achievement3,funFact,playerPhoto
@@ -143,14 +146,14 @@ Plays every day.",data:image/jpeg;base64,...
 
 ## Data Storage
 
-- **localStorage**: Events auto-save to browser storage
+- **IndexedDB**: Events auto-save in the browser, with room for hundreds of photos. Events saved by older versions in localStorage are picked up automatically
 - **Migration**: Automatic upgrade from old format to new template system
 - **Images**: Backgrounds and player photos stored as data URLs
 - **JSON Export**: Complete event data for backup/sharing
 
 ## Limitations
 
-- **Storage Quota**: Large background images may exceed localStorage limits
+- **Storage Quota**: If the browser runs out of space, a warning asks you to export the event
 - **Browser Only**: No server-side processing or database
 - **Image Size**: Recommended background images under 2MB
 - **No Undo**: Template changes are immediate (consider exporting before major changes)
@@ -174,7 +177,7 @@ The app is fully client-side and requires no backend services.
 
 ## CSV Format
 
-Your CSV file should have these columns (case-sensitive):
+The default fields are:
 
 - `handle` - Player's display name
 - `pronouns` - Player's pronouns (optional)

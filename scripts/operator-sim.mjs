@@ -1,0 +1,542 @@
+// Plays a tournament stream operator on event day: a spreadsheet of 100 players,
+// a folder of photos, and design assets that are not quite right.
+// Drives the production build in a headless, throwaway browser profile.
+// Usage: npm run build && npm run sim
+// Failing goals are the product backlog, so a failing goal does not exit 1.
+// Exit code 1 means the simulation itself broke.
+import { spawn } from "node:child_process";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
+import JSZip from "jszip";
+import { chromium } from "playwright-core";
+import sharp from "sharp";
+
+const PORT = 3987;
+const URL = `http://localhost:${PORT}`;
+const DIR = path.resolve(".sim");
+const KEY = "player-card-generator:saved-event";
+const COUNT = 100;
+const ZIP_COUNT = 10;
+
+const results = [];
+const goal = (id, pass, detail) => results.push({ id, pass: !!pass, detail });
+
+// ---------- fixtures ----------
+const special = ["Acid/Burn", 'The "Ace"', "Zoë★", "  Padded  ", "O'Neil, Sam",
+  "AVeryLongGamerTagThatWillNotFitOnTheCard2026"];
+const handles = Array.from({ length: COUNT }, (_, i) => special[i] ?? `Player${i + 1}`);
+const quote = (v) => `"${String(v).replace(/"/g, '""')}"`;
+const toCsv = (rows) => rows.map((r) => r.map(quote).join(",")).join("\r\n");
+const row = (h, i) => [h, i % 3 ? "they/them" : "", i + 1, i % 5 ? "Seattle, WA" : "",
+  "Top 8 Regionals", "", "", "Likes rhythm games\nand coffee"];
+const labels = ["Handle", "Pronouns", "Seed", "Location", "Achievement 1",
+  "Achievement 2", "Achievement 3", "Fun Fact"];
+const ids = ["handle", "pronouns", "seed", "location", "achievement1",
+  "achievement2", "achievement3", "funFact"];
+const messy = ["Gamer Tag", "Pronouns", "Seed #", "City", "Achievement 1",
+  "Achievement 2", "Achievement 3", "Fun Fact"];
+
+async function makePhoto(file, seed) {
+  const raw = Buffer.alloc(160 * 160 * 3);
+  let x = seed * 7919 + 1;
+  for (let i = 0; i < raw.length; i++) {
+    x = (Math.imul(x, 1103515245) + 12345) & 0x7fffffff;
+    raw[i] = x >> 16;
+  }
+  await sharp(raw, { raw: { width: 160, height: 160, channels: 3 } })
+    .resize(1600, 1200, { fit: "fill" }).jpeg({ quality: 88 }).toFile(file);
+}
+
+async function makeFixtures() {
+  await rm(DIR, { recursive: true, force: true });
+  await mkdir(path.join(DIR, "photos"), { recursive: true });
+  const rows = handles.map(row);
+  const file = (n) => path.join(DIR, n);
+  await writeFile(file("labels.csv"), toCsv([labels, ...rows]));
+  await writeFile(file("ids.csv"), toCsv([ids, ...rows]));
+  await writeFile(file("extra.csv"), toCsv([[...labels, "Team", "E-mail"],
+    ...rows.map((r, i) => [...r, `Team ${i % 8}`, `player${i}@example.com`])]));
+  await writeFile(file("messy.csv"), "\ufeff" + toCsv([messy, ...rows, messy.map(() => "")]));
+  const photos = handles.map((h) =>
+    path.join(DIR, "photos", `${h.trim().replace(/[\\/:*?"<>|]/g, "-")}.jpg`));
+  await Promise.all(photos.map(makePhoto));
+  // Designer art: not the default 500x700 ratio, larger than the 5MB limit.
+  const noise = Buffer.alloc(1600 * 2000 * 3);
+  for (let i = 0, x = 1; i < noise.length; i++) {
+    x = (Math.imul(x, 1103515245) + 12345) & 0x7fffffff;
+    noise[i] = x >> 16;
+  }
+  // A white panel, 800x200 at (400, 1000), where the designer left room for a name.
+  for (let y = 1000; y < 1200; y++) noise.fill(255, (y * 1600 + 400) * 3, (y * 1600 + 1200) * 3);
+  await sharp(noise, { raw: { width: 1600, height: 2000, channels: 3 } })
+    .png({ compressionLevel: 1 }).toFile(file("background.png"));
+  if ((await stat(file("background.png"))).size <= 5 * 1024 * 1024)
+    throw new Error("background fixture must be larger than 5MB");
+  // A cut-out: a detailed round subject on a transparent background.
+  const mask = Buffer.from('<svg width="1500" height="1500"><circle cx="750" cy="750" r="600"/></svg>');
+  await sharp(photos[6]).resize(1500, 1500).ensureAlpha()
+    .composite([{ input: mask, blend: "dest-in" }]).png({ compressionLevel: 1 }).toFile(file("Player7.png"));
+  return { file, photos };
+}
+
+// ---------- helpers ----------
+// The saved event, once two reads in a row agree that autosave has settled.
+async function stored(page) {
+  const read = () => page.evaluate(() => new Promise((resolve, reject) => {
+    const open = indexedDB.open("player-card-generator", 1);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const get = open.result.transaction("events").objectStore("events").get("saved-event");
+      get.onerror = () => reject(get.error);
+      get.onsuccess = () => {
+        open.result.close();
+        resolve(JSON.stringify(get.result ?? null));
+      };
+    };
+  }));
+  let last = await read();
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(250);
+    const next = await read();
+    if (next === last) return JSON.parse(next);
+    last = next;
+  }
+  throw new Error("autosave did not settle");
+}
+
+async function open(browser, init, arg) {
+  const context = await browser.newContext({ acceptDownloads: true });
+  if (init) await context.addInitScript(init, arg);
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000); // A missing element should fail fast, not after 30s.
+  page.dialogs = [];
+  page.on("dialog", (d) => {
+    page.dialogs.push(d.type() === "beforeunload" ? "beforeunload" : d.message());
+    d.accept().catch(() => {});
+  });
+  await page.goto(URL);
+  await page.getByRole("button", { name: /Players & Export/ }).click();
+  return page;
+}
+
+// `choices` says what the operator picks for columns the app does not recognise.
+async function importCsv(page, csv, choices) {
+  await page.setInputFiles("#csv-file", csv);
+  if (choices) {
+    for (const [column, label] of Object.entries(choices))
+      await page.getByLabel(`Column "${column}"`).selectOption({ label }, { timeout: 3000 });
+    await page.getByRole("button", { name: /^Import \d+ player/ }).click();
+  }
+  await page.getByText(/imported \d+ player|failed|No valid players/i).first()
+    .waitFor({ timeout: 15000 });
+  return (await stored(page)).players;
+}
+
+const startedAt = Date.now();
+const stamp = (label) =>
+  console.log(`[${((Date.now() - startedAt) / 1000).toFixed(1)}s] ${label}`);
+
+const mustRun = async (name, fn) => {
+  try {
+    await fn();
+  } catch (error) {
+    goal(name, false, `scenario stopped: ${String(error.message).split("\n")[0]}`);
+  }
+  stamp(name);
+};
+
+// ---------- scenarios ----------
+async function spreadsheets(browser, fx) {
+  // Every cell the operator typed must arrive, not only the handle.
+  const lostCells = (players) => {
+    const lost = {};
+    handles.forEach((h, i) => row(h, i).forEach((cell, c) => {
+      const expected = String(cell).trim();
+      if (expected && players[i]?.values[ids[c]] !== expected) lost[ids[c]] = (lost[ids[c]] ?? 0) + 1;
+    }));
+    return Object.entries(lost).map(([id, n]) => `${id} (${n})`).join(", ");
+  };
+  for (const [id, csv, choices] of [["csv-label-headers", "labels.csv"],
+    ["csv-readme-headers", "ids.csv"],
+    ["csv-unfamiliar-headers", "messy.csv", { "Gamer Tag": "Handle", City: "Location" }]]) {
+    await mustRun(id, async () => {
+      const page = await open(browser);
+      const players = await importCsv(page, fx.file(csv), choices);
+      const lost = lostCells(players);
+      goal(id, players.length === COUNT && !lost,
+        `${players.length}/${COUNT} players imported${lost ? `, lost: ${lost}` : ""}`);
+      await page.context().close();
+    });
+  }
+  await mustRun("csv-creates-fields", async () => {
+    const page = await open(browser);
+    const before = await stored(page);
+    const players = await importCsv(page, fx.file("extra.csv"),
+      { Team: 'New field "Team"', "E-mail": "Do not import" });
+    const { fields } = await stored(page);
+    const team = fields.find((f) => f.label === "Team");
+    const filled = team && players.every((p, i) => p.values[team.id] === `Team ${i % 8}`);
+    const leaked = JSON.stringify(players).includes("@example.com");
+    await page.getByRole("button", { name: /Undo/ }).click();
+    const undone = await stored(page);
+    const restored = !undone.players.length && undone.fields.length === before.fields.length;
+    goal("csv-creates-fields", players.length === COUNT && !lostCells(players) && filled && !leaked &&
+      fields.length === before.fields.length + 1 && restored,
+      `new field filled: ${!!filled}, skipped column left out: ${!leaked}, one undo restores: ${restored}`);
+    await page.context().close();
+  });
+}
+
+async function photosSurviveReload(browser, fx) {
+  await mustRun("photos-survive-reload", async () => {
+    const page = await open(browser);
+    await importCsv(page, fx.file("labels.csv"));
+    const started = Date.now();
+    await page.setInputFiles("#bulk-photo-files", fx.photos);
+    await page.getByText(/Matched and updated/).waitFor({ timeout: 90000 });
+    const seconds = ((Date.now() - started) / 1000).toFixed(1);
+    const shown = await page.getByText("✓ Photo added").count();
+    goal("photos-match-filenames", shown === COUNT, `${shown}/${COUNT} matched in ${seconds}s`);
+    await stored(page);
+    await page.reload();
+    await page.getByRole("button", { name: /Players & Export/ }).click();
+    await page.getByText(/Players \(\d+\)/).first().waitFor();
+    const kept = await page.getByText("✓ Photo added").count();
+    goal("photos-survive-reload", shown > 0 && kept === shown, `${kept}/${shown} photos left after reload`);
+    await page.context().close();
+  });
+}
+
+// The disk or browser storage is full: the operator must be told.
+async function storageFull(browser, fx) {
+  await mustRun("save-failure-is-visible", async () => {
+    const page = await open(browser, () => {
+      IDBObjectStore.prototype.put = () => {
+        throw new DOMException("Storage is full", "QuotaExceededError");
+      };
+    });
+    await page.setInputFiles("#csv-file", fx.file("labels.csv"));
+    const warned = await page.getByText(/changes are not saved/i).waitFor({ timeout: 5000 })
+      .then(() => true, () => false);
+    goal("save-failure-is-visible", warned, warned ? "operator was warned" : "work lost with no warning");
+    await page.reload();
+    const asksUnsaved = page.dialogs.includes("beforeunload");
+    await page.context().close();
+    // It must not nag when everything is saved.
+    const saved = await open(browser);
+    await importCsv(saved, fx.file("labels.csv"));
+    await saved.reload();
+    const asksSaved = saved.dialogs.includes("beforeunload");
+    goal("unsaved-close-asks", asksUnsaved && !asksSaved,
+      `asks when unsaved: ${asksUnsaved}, asks when saved: ${asksSaved}`);
+    await saved.context().close();
+  });
+}
+
+async function designAssets(browser, fx) {
+  await mustRun("large-background-accepted", async () => {
+    const page = await open(browser);
+    await page.getByRole("button", { name: /Setup/ }).click();
+    await page.locator('input[type=file][accept="image/*"]').first()
+      .setInputFiles(fx.file("background.png"));
+    // Either the background appears or the app objects; stop at whichever is first.
+    for (let i = 0; i < 80 && !page.dialogs.length; i++) {
+      if (await page.getByRole("button", { name: "Change Background" }).count()) break;
+      await page.waitForTimeout(100);
+    }
+    const ok = await page.getByRole("button", { name: "Change Background" }).count();
+    // Accepted is not enough: the art must keep its size, or the card is blurry.
+    const art = ok && (await stored(page)).template.backgroundImage;
+    const meta = art ? await sharp(Buffer.from(art.split(",")[1], "base64")).metadata() : null;
+    goal("large-background-accepted", meta?.width === 1600 && meta?.height === 2000,
+      page.dialogs[0] ?? `1600x2000 art stored as ${meta?.width}x${meta?.height}, ${Math.round((art.length * 0.75) / 1024)}KB`);
+    await page.context().close();
+  });
+  await mustRun("transparent-photo-kept", async () => {
+    const page = await open(browser);
+    await importCsv(page, fx.file("labels.csv"));
+    // An iPhone original that the browser cannot open comes before the usable copy.
+    await writeFile(fx.file("Player7.heic"), "not a readable image");
+    await page.setInputFiles("#bulk-photo-files", [fx.file("Player7.heic"), fx.file("Player7.png")]);
+    await page.getByText(/Matched and updated/).waitFor({ timeout: 15000 });
+    const missing = await page.getByText(/\d+ of \d+ players still have no photo/).textContent({ timeout: 1000 }).catch(() => "not listed");
+    const named = await page.getByText("Player8", { exact: true }).count();
+    goal("missing-photos-listed", missing.startsWith("99 of 100") && named >= 2, missing);
+    const src = (await stored(page)).players[6].values.playerPhoto;
+    // The corner must stay see-through and the subject solid.
+    const describe = async (dataUrl) => {
+      const bytes = Buffer.from(dataUrl.split(",")[1], "base64");
+      const { data, info } = await sharp(bytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+      const alpha = (x, y) => data[(Math.floor(y * info.height) * info.width + Math.floor(x * info.width)) * 4 + 3];
+      return { ok: alpha(0.01, 0.01) === 0 && alpha(0.5, 0.5) === 255,
+        text: `${dataUrl.split(";")[0].slice(5)}, corner alpha ${alpha(0.01, 0.01)}, ${Math.round(bytes.length / 1024)}KB` };
+    };
+    const bulk = await describe(src);
+    // The player form sends the photo through the crop dialog as well.
+    await page.setInputFiles("#playerPhoto", fx.file("Player7.png"));
+    await page.getByRole("button", { name: "Apply Crop" }).click();
+    await page.getByRole("button", { name: "Edit Crop" }).waitFor();
+    await page.locator("#handle").fill("Cut Out");
+    await page.getByRole("button", { name: "Add Player" }).click();
+    const cropped = await describe((await stored(page)).players.at(-1).values.playerPhoto);
+    goal("transparent-photo-kept", bulk.ok && cropped.ok, `bulk upload: ${bulk.text}; crop dialog: ${cropped.text}`);
+    await page.context().close();
+  });
+}
+
+// Upload a design of unknown size and draw boxes where the information goes.
+async function fieldsFromDesign(browser, fx) {
+  await mustRun("fields-from-design", async () => {
+    const page = await open(browser);
+    await importCsv(page, fx.file("labels.csv"));
+    await page.getByRole("button", { name: /Setup/ }).click();
+    await page.setInputFiles("#design-file", fx.file("background.png"), { timeout: 3000 });
+    const canvas = page.getByTestId("design-canvas");
+    await canvas.waitFor({ timeout: 10000 });
+    // Fractions of the design, dragged on the scaled-down image.
+    const draw = async (x1, y1, x2, y2) => {
+      const box = await canvas.boundingBox();
+      await page.mouse.move(box.x + box.width * x1, box.y + box.height * y1);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * x2, box.y + box.height * y2, { steps: 4 });
+      await page.mouse.up();
+      return box.width;
+    };
+    // Ctrl+Z while drawing takes back the box, not the player import behind it.
+    await draw(0.3, 0.1, 0.6, 0.2);
+    await page.keyboard.press("Control+z");
+    const boxesLeft = await page.getByRole("button", { name: /Delete box/ }).count();
+    const playersLeft = (await stored(page)).players.length;
+    goal("design-undo-is-safe", boxesLeft === 0 && playersLeft === COUNT,
+      `${boxesLeft} boxes and ${playersLeft}/${COUNT} players left after Ctrl+Z`);
+    const shownWidth = await draw(0.25, 0.5, 0.75, 0.6);
+    await draw(0.1, 0.8, 0.5, 0.85);
+    await page.getByLabel("Name of box 2").fill("Team Name");
+    await page.getByRole("button", { name: "Create template" }).click();
+    await canvas.waitFor({ state: "detached" });
+    const { template, fields } = await stored(page);
+    const handle = template.elements.find((e) => e.fieldId === "handle");
+    const team = fields.find((f) => f.label === "Team Name");
+    const near = (value, expected) => Math.abs(value - expected) <= 1600 / shownWidth + 1;
+    const placed = handle && near(handle.x, 400) && near(handle.y, 1000) &&
+      near(handle.width, 800) && near(handle.height, 200);
+    const sized = template.width === 1600 && template.height === 2000;
+    const sharpArt = template.backgroundImage?.startsWith("data:image/png");
+    const linked = team && template.elements.some((e) => e.fieldId === team.id);
+    goal("fields-from-design", placed && sized && sharpArt && linked && template.elements.length === 2 &&
+      handle.color === "#000000" && !page.dialogs.length,
+      `card ${template.width}x${template.height}, box placed: ${!!placed}, new field: ${!!linked}, sharp art: ${!!sharpArt}, text colour: ${handle?.color}`);
+    // The preview shows the whole card, not a cropped part.
+    await page.getByRole("button", { name: /Players & Export/ }).click();
+    const preview = page.getByTestId("card-preview");
+    await preview.waitFor({ timeout: 2000 }).catch(() => {});
+    await page.waitForTimeout(200);
+    const shown = (await preview.count()) ? await preview.boundingBox() : null;
+    const name = shown && (await preview.getByText(handles[0]).boundingBox());
+    goal("preview-shows-whole-card", shown && Math.abs(shown.width / shown.height - 0.8) < 0.01 &&
+      Math.abs((name.x - shown.x) / shown.width - 0.25) < 0.02,
+      shown ? `preview is ${Math.round(shown.width)}x${Math.round(shown.height)}` : "no scaled preview");
+    await page.getByRole("button", { name: /Setup/ }).click();
+    // A template with real work in it must not be replaced without asking.
+    await page.setInputFiles("#design-file", fx.file("background.png"));
+    await canvas.waitFor({ timeout: 10000 });
+    await draw(0.1, 0.1, 0.5, 0.2);
+    await page.getByRole("button", { name: "Create template" }).click();
+    await canvas.waitFor({ state: "detached" });
+    const replaced = (await stored(page)).template.elements.length;
+    await page.getByRole("button", { name: /Undo/ }).click();
+    const undone = (await stored(page)).template.elements.length;
+    goal("design-replace-asks", page.dialogs.length === 1 && replaced === 1 && undone === 2,
+      `asked: ${page.dialogs.length === 1}, one undo restores the old template: ${undone === 2}`);
+    await page.context().close();
+  });
+}
+
+// The only design available still has sample text and a sample photo in it.
+async function sampleTextCovered(browser) {
+  await mustRun("design-covers-sample-text", async () => {
+    const file = path.join(DIR, "filled-design.png");
+    await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="2048">
+      <rect width="1080" height="2048" fill="#e6ecff"/>
+      <rect x="180" y="266" width="720" height="720" rx="60" fill="#a01010" stroke="#000" stroke-width="4"/>
+      <path d="M140 1030h40v40h-40zM200 1030h40v40h-40zM260 1030h40v40h-40z" fill="#000"/>
+      <rect x="125" y="1180" width="820" height="4" fill="#333"/>
+      <rect x="700" y="1300" width="100" height="40" fill="#0a0"/>
+      <rect x="140" y="1500" width="300" height="40" fill="#00f"/></svg>`)).png().toFile(file);
+    const page = await open(browser);
+    await page.getByRole("button", { name: /Setup/ }).click();
+    await page.setInputFiles("#design-file", file);
+    const canvas = page.getByTestId("design-canvas");
+    await canvas.waitFor();
+    const draw = async (x1, y1, x2, y2) => {
+      const box = await canvas.boundingBox();
+      const at = (x, y) => [box.x + (box.width * x) / 1080, box.y + (box.height * y) / 2048];
+      await page.mouse.move(...at(x1, y1));
+      await page.mouse.down();
+      await page.mouse.move(...at(x2, y2), { steps: 4 });
+      await page.mouse.up();
+    };
+    await draw(125, 1010, 700, 1090);
+    await draw(180, 266, 900, 986);
+    await page.getByLabel("Field for box 2").selectOption({ label: "Player Photo" });
+    await draw(680, 1280, 820, 1360);
+    await page.getByLabel("Field for box 3").selectOption({ label: "No field, only cover" });
+    await draw(125, 1480, 460, 1560);
+    await page.getByLabel("Name of box 4").fill("Keep");
+    await page.getByLabel("Cover what is under box 4").uncheck();
+    await page.getByRole("button", { name: "Create template" }).click();
+    await canvas.waitFor({ state: "detached" });
+    const { template } = await stored(page);
+    const art = Buffer.from(template.backgroundImage.split(",")[1], "base64");
+    const { data, info } = await sharp(art).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    const visible = (x1, y1, x2, y2) => {
+      for (let y = y1; y < y2; y++) for (let x = x1; x < x2; x++) {
+        const i = (y * info.width + x) * 3;
+        if (Math.abs(data[i] - 230) + Math.abs(data[i + 1] - 236) + Math.abs(data[i + 2] - 255) > 12) return true;
+      }
+      return false;
+    };
+    const left = [["name", 130, 1020, 690, 1085], ["photo", 170, 256, 910, 996], ["extra mark", 690, 1290, 810, 1350]]
+      .filter(([, ...area]) => visible(...area)).map(([name]) => name);
+    const kept = visible(125, 1178, 945, 1186) && visible(140, 1500, 440, 1540);
+    goal("design-covers-sample-text", !left.length && kept && template.elements.length === 3,
+      `still visible: ${left.join(", ") || "nothing"}, rest of the design kept: ${kept}`);
+    await page.context().close();
+  });
+}
+
+async function zipMatchesPreview(browser, fx) {
+  await mustRun("zip-matches-single-export", async () => {
+    const first = await open(browser);
+    const event = await stored(first);
+    await first.context().close();
+    // Start from an event saved by an older version, in localStorage.
+    // A realistic card: photo, background art, a logo and overlapping layers.
+    const dataUrl = async (width, height) => `data:image/jpeg;base64,${(await sharp(fx.photos[0])
+      .resize(width, height).jpeg().toBuffer()).toString("base64")}`;
+    const photo = await dataUrl(400, 300);
+    event.template.backgroundImage = await dataUrl(500, 700);
+    event.players = Array.from({ length: ZIP_COUNT }, (_, i) => ({
+        id: `p${i}`, values: { handle: `Player${i + 1}`, seed: String(i + 1), location: "Seattle", playerPhoto: photo },
+      }));
+    event.players.push({ id: "broken", values: { handle: "Broken Photo", playerPhoto: "data:image/png;base64,AAAA" } });
+      event.selectedPlayerId = "p0";
+      Object.assign(event.template.elements[0], {
+        textTransform: "uppercase", fontStyle: "italic", letterSpacing: 4, opacity: 0.6,
+      });
+    const box = { type: "shape", fieldId: "", visible: true, width: 120, height: 60 };
+    event.template.elements.unshift(
+      { ...box, id: "front", x: 300, y: 500, zIndex: 5, backgroundColor: "#ff0000", borderWidth: 4, borderStyle: "dashed", borderColor: "#ffffff" });
+    event.template.elements.push(
+      { ...box, id: "behind", x: 330, y: 520, zIndex: 1, backgroundColor: "#00ff00" },
+      { ...box, id: "logo", type: "image", x: 40, y: 600, zIndex: 2, staticImageSrc: photo, objectFit: "contain" });
+    const page = await open(browser, ([k, v]) => localStorage.setItem(k, v),
+      [KEY, JSON.stringify(event)]);
+    const migrated = (await stored(page)).players.length;
+    goal("old-save-still-opens", migrated === event.players.length, `${migrated}/${event.players.length} players from an older version`);
+    const download = async (name) => {
+      const [d] = await Promise.all([
+        page.waitForEvent("download", { timeout: 60000 }),
+        page.getByRole("button", { name }).click(),
+      ]);
+      return readFile(await d.path());
+    };
+    const single = await download(/Export Current Card/);
+    // While the ZIP is made, note what the button says, then leave the tab and come back.
+    await page.evaluate(() => {
+      window.progressTexts = new Set();
+      setInterval(() => document.querySelectorAll("button").forEach((b) => {
+        if (/^Exporting \d+ of \d+/.test(b.textContent)) window.progressTexts.add(b.textContent);
+      }), 20);
+    });
+    const started = Date.now();
+    const zipping = download(/Export All Cards/);
+    zipping.catch(() => {}); // Reported where it is awaited below.
+    await page.getByRole("button", { name: /^Exporting/ }).waitFor();
+    // Inside the page, because the small export here can end before two real clicks do.
+    const afterSwitch = await page.evaluate(async () => {
+      const find = (text) => [...document.querySelectorAll("button")].find((b) => text.test(b.textContent));
+      const tick = () => new Promise((r) => setTimeout(r, 0));
+      find(/Setup/).click();
+      await tick();
+      const left = !find(/Export Current Card/);
+      find(/Players & Export/).click();
+      await tick();
+      const button = find(/Export All Cards|^Exporting|^Creating/);
+      return { left, text: button.textContent, enabled: !button.disabled };
+    });
+    const zip = await JSZip.loadAsync(await zipping);
+    const steps = await page.evaluate(() => [...window.progressTexts]);
+    goal("zip-shows-progress", steps.length >= 3 && afterSwitch.left && !afterSwitch.enabled,
+      `${steps.length} progress steps seen (${steps.at(-1) ?? "none"}), after leaving the tab and coming back: "${afterSwitch.text}", second export possible: ${afterSwitch.enabled}`);
+    const perCard = (Date.now() - started) / ZIP_COUNT;
+    const names = Object.keys(zip.files);
+    goal("zip-has-every-card", names.length === ZIP_COUNT,
+      `${names.length}/${ZIP_COUNT} files, about ${Math.round((perCard * COUNT) / 1000)}s for ${COUNT} cards`);
+    for (let i = 0; i < 20 && !page.dialogs.length; i++) await page.waitForTimeout(100);
+    goal("zip-names-failed-cards", page.dialogs.some((d) => d.includes("Broken Photo")),
+      page.dialogs[0]?.replace(/\s+/g, " ") ?? "a card is missing from the ZIP with no message");
+    const zipped = await zip.file("Player1.png").async("nodebuffer");
+    await writeFile(path.join(DIR, "single.png"), single);
+    await writeFile(path.join(DIR, "zipped.png"), zipped);
+    const px = (b) => sharp(b).removeAlpha().raw().toBuffer();
+    const [a, b] = await Promise.all([px(single), px(zipped)]);
+    let different = 0;
+    for (let i = 0; i < a.length; i += 3)
+      if (Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 60) different++;
+    const percent = (different / (a.length / 3)) * 100;
+    goal("zip-matches-single-export", a.length === b.length && percent < 0.1,
+      `${percent.toFixed(2)}% of pixels differ`);
+    // The card is 500x700. The choice of size must also survive a reload.
+    const size = async (b) => { const m = await sharp(b).metadata(); return `${m.width}x${m.height}`; };
+    const before = await size(zipped);
+    const choice = page.getByLabel("PNG size");
+    if (!(await choice.count())) goal("export-size-choice", false, `always ${before}, no choice offered`);
+    else {
+      await choice.selectOption({ label: "500 × 700 (same as the design)" });
+      await stored(page);
+      await page.reload();
+      await page.getByRole("button", { name: /Players & Export/ }).click();
+      const one = await size(await download(/Export Current Card/));
+      const small = await JSZip.loadAsync(await download(/Export All Cards/));
+      const all = await size(await small.file("Player1.png").async("nodebuffer"));
+      goal("export-size-choice", before === "1000x1400" && one === "500x700" && all === "500x700",
+        `default ${before}, after choosing the design's size: single ${one}, ZIP ${all}`);
+    }
+    await page.context().close();
+  });
+}
+
+// ---------- run ----------
+let server;
+let browser;
+let broke = false;
+try {
+  const fx = await makeFixtures();
+  stamp("fixtures ready");
+  server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], { stdio: "ignore" });
+  let up = false;
+  for (let i = 0; i < 60 && !up; i++) {
+    if (server.exitCode !== null) throw new Error("server exited: run npm run build, and check the port is free");
+    up = await fetch(URL).then((r) => r.ok, () => false);
+    if (!up) await new Promise((r) => setTimeout(r, 250));
+  }
+  if (!up) throw new Error("server did not start");
+  stamp("server ready");
+  browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
+  await Promise.all([spreadsheets(browser, fx), photosSurviveReload(browser, fx),
+    storageFull(browser, fx),
+    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), zipMatchesPreview(browser, fx)]);
+} catch (error) {
+  broke = true;
+  console.error("SIMULATION BROKE:", error);
+} finally {
+  await browser?.close();
+  server?.kill();
+}
+
+results.sort((a, b) => a.id.localeCompare(b.id));
+for (const r of results) console.log(`${r.pass ? "PASS" : "FAIL"}  ${r.id.padEnd(28)} ${r.detail}`);
+console.log(`SCORE ${results.filter((r) => r.pass).length}/${results.length}`);
+await writeFile(path.join(DIR, "result.json"), JSON.stringify(results, null, 2)).catch(() => {});
+process.exit(broke ? 1 : 0);

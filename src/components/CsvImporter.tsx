@@ -1,11 +1,19 @@
 import React, { useState, useRef } from "react";
-import { parseCsvToPlayers } from "../utils/csv";
+import {
+  ColumnTargets,
+  createPlayersFromCsv,
+  CsvTable,
+  matchColumns,
+  NEW_FIELD,
+  readCsv,
+  SKIP_COLUMN,
+} from "../utils/csv";
 import { Player, FieldDefinition } from "../types/player";
 import { themeClasses } from "../utils/themeClasses";
 
 interface CsvImporterProps {
   fields: FieldDefinition[];
-  onImportPlayers: (players: Player[]) => void;
+  onImportPlayers: (players: Player[], fields: FieldDefinition[]) => void;
 }
 
 const CsvImporter: React.FC<CsvImporterProps> = ({
@@ -15,6 +23,53 @@ const CsvImporter: React.FC<CsvImporterProps> = ({
   const [isImporting, setIsImporting] = useState(false);
   const [importMessage, setImportMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // A file with columns that match no field, waiting for the operator.
+  const [pendingTable, setPendingTable] = useState<CsvTable | null>(null);
+  const [choices, setChoices] = useState<ColumnTargets>({});
+
+  const importTable = (table: CsvTable, targets: ColumnTargets) => {
+    const result = createPlayersFromCsv(table, targets, fields);
+    const { players, skippedRows } = result;
+    if (players.length === 0) {
+      setImportMessage(
+        "Import failed: no row has a value in the required columns.",
+      );
+      return;
+    }
+
+    onImportPlayers(players, result.fields);
+    setPendingTable(null);
+    const newFields = result.fields.slice(fields.length);
+    setImportMessage(
+      [
+        `Successfully imported ${players.length} player${players.length === 1 ? "" : "s"}.`,
+        newFields.length > 0 &&
+          `New fields: ${newFields.map((field) => field.label).join(", ")}. Add them to the card in the Template Editor.`,
+        skippedRows > 0 &&
+          `${skippedRows} row${skippedRows === 1 ? " was" : "s were"} skipped because the required fields are empty.`,
+        table.unnamedColumns > 0 &&
+          `${table.unnamedColumns} column${table.unnamedColumns === 1 ? "" : "s"} without a name in the first row ${table.unnamedColumns === 1 ? "was" : "were"} left out.`,
+      ]
+        .filter(Boolean)
+        .join(" "),
+    );
+  };
+
+  const matched = pendingTable
+    ? matchColumns(pendingTable.headers, fields)
+    : {};
+  const unmatchedHeaders =
+    pendingTable?.headers.filter((header) => !(header in matched)) ?? [];
+  const targets: ColumnTargets = {
+    ...Object.fromEntries(
+      unmatchedHeaders.map((header) => [header, choices[header] ?? NEW_FIELD]),
+    ),
+    ...matched,
+  };
+  const usedFieldIds = Object.values(targets);
+  const missingFields = fields.filter(
+    (field) => field.required && !usedFieldIds.includes(field.id),
+  );
 
   const handleFileSelect = async (
     event: React.ChangeEvent<HTMLInputElement>,
@@ -24,20 +79,22 @@ const CsvImporter: React.FC<CsvImporterProps> = ({
 
     setIsImporting(true);
     setImportMessage(null);
+    setPendingTable(null);
+    setChoices({});
 
     try {
-      const csvContent = await file.text();
-      const { players, errors } = parseCsvToPlayers(csvContent, fields);
-
-      if (errors.length > 0) {
-        setImportMessage(`Import failed: ${errors.join("; ")}`);
-      } else if (players.length === 0) {
-        setImportMessage("No valid players found in CSV file.");
-      } else {
-        onImportPlayers(players);
-        setImportMessage(
-          `Successfully imported ${players.length} player${players.length === 1 ? "" : "s"}.`,
+      const table = readCsv(await file.text());
+      const known = matchColumns(table.headers, fields);
+      const isComplete =
+        table.headers.every((header) => header in known) &&
+        fields.every(
+          (field) =>
+            !field.required || Object.values(known).includes(field.id),
         );
+      if (isComplete) {
+        importTable(table, known);
+      } else {
+        setPendingTable(table);
       }
     } catch (error) {
       setImportMessage(
@@ -127,9 +184,84 @@ const CsvImporter: React.FC<CsvImporterProps> = ({
             className={`block w-full text-sm text-slate-500 dark:text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 dark:file:bg-blue-900/20 file:text-blue-700 dark:file:text-blue-300 hover:file:bg-blue-100 dark:hover:file:bg-blue-800/30 disabled:opacity-50 ${themeClasses.input}`}
           />
           <p className={`mt-1 text-sm ${themeClasses.muted}`}>
-            CSV should have columns matching your field definitions
+            The first row must hold the column names. Columns that match your
+            fields are filled in, and you choose what happens to the others.
           </p>
         </div>
+
+        {pendingTable && (
+          <div className="space-y-3 rounded-md border border-slate-200 p-3 dark:border-slate-700">
+            <p className={`text-sm ${themeClasses.label}`}>
+              {Object.keys(matched).length} of {pendingTable.headers.length}{" "}
+              columns match your fields. Choose what to do with the others:
+            </p>
+            {unmatchedHeaders.map((header) => {
+              const example = pendingTable.rows
+                .map((row) => row[header]?.trim())
+                .find(Boolean);
+              return (
+                <label
+                  key={header}
+                  className={`block text-sm ${themeClasses.label}`}
+                >
+                  <span className="font-medium">{header}</span>
+                  <span className={`ml-2 ${themeClasses.muted}`}>
+                    {example ? `e.g. ${example.slice(0, 40)}` : "empty column"}
+                  </span>
+                  <select
+                    aria-label={`Column "${header}"`}
+                    value={targets[header]}
+                    onChange={(e) =>
+                      setChoices({ ...choices, [header]: e.target.value })
+                    }
+                    className={`mt-1 w-full rounded px-2 py-1 ${themeClasses.input}`}
+                  >
+                    <option value={NEW_FIELD}>
+                      New field &quot;{header.trim()}&quot;
+                    </option>
+                    <option value={SKIP_COLUMN}>Do not import</option>
+                    {fields
+                      .filter(
+                        (field) =>
+                          field.type !== "image" &&
+                          (field.id === targets[header] ||
+                            !usedFieldIds.includes(field.id)),
+                      )
+                      .map((field) => (
+                        <option key={field.id} value={field.id}>
+                          {field.label}
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              );
+            })}
+            {missingFields.length > 0 && (
+              <p className="text-sm text-red-700 dark:text-red-300">
+                Choose which column holds:{" "}
+                {missingFields.map((field) => field.label).join(", ")}
+              </p>
+            )}
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={() => importTable(pendingTable, targets)}
+                disabled={missingFields.length > 0}
+                className={`rounded px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50 ${themeClasses.button.primary}`}
+              >
+                Import {pendingTable.rows.length} player
+                {pendingTable.rows.length === 1 ? "" : "s"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingTable(null)}
+                className={`rounded px-4 py-2 text-sm ${themeClasses.button.secondary}`}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
 
         {isImporting && (
           <div className={`flex items-center text-blue-600 dark:text-blue-400`}>

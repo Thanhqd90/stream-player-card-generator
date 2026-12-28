@@ -1,9 +1,11 @@
-import React, { useState, useRef } from "react";
+import React, { createRef, useState, useRef } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
 import JSZip from "jszip";
 import { saveAs } from "file-saver";
 import { Player } from "../types/player";
 import { CardTemplate } from "../types/template";
-import { SavedEvent } from "../types/event";
+import { ExportScale, SavedEvent } from "../types/event";
 import { exportCardAsPng, exportCardAsPngDataUrl } from "../utils/exportCard";
 import {
   generateZipFileName,
@@ -13,57 +15,36 @@ import {
 import PlayerCard from "./PlayerCard";
 import { themeClasses } from "../utils/themeClasses";
 
+export interface ZipProgress {
+  done: number;
+  total: number;
+}
+
 interface ExportButtonsProps {
   selectedPlayer: Player | null;
   players: Player[];
   template: CardTemplate;
   event: SavedEvent;
+  onExportScaleChange: (scale: ExportScale) => void;
+  // Kept by the page: this panel unmounts when the user switches tabs, but the
+  // export keeps running and must not be started twice.
+  zipProgress: ZipProgress | null;
+  onZipProgress: (progress: ZipProgress | null) => void;
 }
-
-const getColorWithOpacity = (color?: string, opacity?: number) => {
-  if (!color) return "transparent";
-  const alpha = opacity ?? 1;
-  const rgbaMatch = color.match(
-    /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/,
-  );
-  const hexMatch = color.match(/^#([A-Fa-f0-9]{3}|[A-Fa-f0-9]{6})$/);
-
-  if (rgbaMatch) {
-    const [, r, g, b] = rgbaMatch;
-    return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-  }
-
-  if (alpha >= 1) return color;
-  if (!hexMatch) return color;
-
-  const clean = hexMatch[1];
-  let r = 0;
-  let g = 0;
-  let b = 0;
-
-  if (clean.length === 6) {
-    r = parseInt(clean.slice(0, 2), 16);
-    g = parseInt(clean.slice(2, 4), 16);
-    b = parseInt(clean.slice(4, 6), 16);
-  } else {
-    r = parseInt(clean[0] + clean[0], 16);
-    g = parseInt(clean[1] + clean[1], 16);
-    b = parseInt(clean[2] + clean[2], 16);
-  }
-
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-};
 
 const ExportButtons: React.FC<ExportButtonsProps> = ({
   selectedPlayer,
   players,
   template,
   event,
+  onExportScaleChange,
+  zipProgress,
+  onZipProgress,
 }) => {
   const [isExportingSingle, setIsExportingSingle] = useState(false);
-  const [isExportingAll, setIsExportingAll] = useState(false);
   const [isPreviewing, setIsPreviewing] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
+  const scale = event.exportScale ?? 2;
 
   const handleExportSingleCard = async () => {
     if (!selectedPlayer || !cardRef.current) {
@@ -73,7 +54,7 @@ const ExportButtons: React.FC<ExportButtonsProps> = ({
 
     setIsExportingSingle(true);
     try {
-      await exportCardAsPng(cardRef.current, selectedPlayer, template);
+      await exportCardAsPng(cardRef.current, selectedPlayer, template, scale);
     } catch (error) {
       alert(
         `Export failed: ${error instanceof Error ? error.message : "Unknown error"}`,
@@ -91,7 +72,11 @@ const ExportButtons: React.FC<ExportButtonsProps> = ({
 
     setIsPreviewing(true);
     try {
-      const dataUrl = await exportCardAsPngDataUrl(cardRef.current, template);
+      const dataUrl = await exportCardAsPngDataUrl(
+        cardRef.current,
+        template,
+        scale,
+      );
       // Open the data URL in a new tab
       const newTab = window.open();
       if (newTab) {
@@ -161,185 +146,76 @@ const ExportButtons: React.FC<ExportButtonsProps> = ({
       return;
     }
 
-    setIsExportingAll(true);
+    const total = players.length;
+    onZipProgress({ done: 0, total });
+
+    // Render each card off screen with the same component as the preview, so
+    // both always look alike. Its own root keeps the export going if the user
+    // switches tabs. The offset is on the container because html-to-image
+    // renders blank when the captured element itself is positioned off screen.
+    const container = document.createElement("div");
+    container.className = themeClasses.panel;
+    container.style.cssText =
+      "position: fixed; left: -10000px; top: -10000px; pointer-events: none;";
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
     try {
       const zip = new JSZip();
       const usedFileNames = new Set<string>();
+      const failedHandles: string[] = [];
 
-      // Create hidden cards for export using React components
-      // `container` is the off-screen-positioned wrapper (kept for cleanup);
-      // `cardDiv` is the actual card content, one level in from the offset
-      // element. html-to-image renders blank when the captured element
-      // itself has position:absolute/fixed with a large negative offset, so
-      // we must capture cardDiv, not container.
-      const cardElements: { container: HTMLElement; cardDiv: HTMLElement }[] = [];
-
-      for (const player of players) {
-        // Create a container for the React component
-        const container = document.createElement("div");
-        container.style.position = "absolute";
-        container.style.left = "-9999px";
-        container.style.top = "-9999px";
-        container.style.width = `${template.width}px`;
-        container.style.height = `${template.height}px`;
-        container.style.pointerEvents = "none";
-
-        // Use React to render the PlayerCard component
-        const root = document.createElement("div");
-        root.style.width = `${template.width}px`;
-        root.style.height = `${template.height}px`;
-
-        // We'll render the card content directly since we can't easily use ReactDOM in this context
-        // This is a compromise for client-side only functionality
-        const cardDiv = document.createElement("div");
-        cardDiv.style.color = "white";
-        cardDiv.style.borderRadius = "8px";
-        cardDiv.style.boxShadow = "0 25px 50px -12px rgba(0, 0, 0, 0.25)";
-        cardDiv.style.overflow = "hidden";
-        cardDiv.style.width = `${template.width}px`;
-        cardDiv.style.height = `${template.height}px`;
-        cardDiv.style.fontFamily = "system-ui, -apple-system, sans-serif";
-        cardDiv.style.position = "relative";
-        cardDiv.style.backgroundSize = "cover";
-        cardDiv.style.backgroundPosition = "center";
-
-        // Set background separately to handle data URLs properly
-        if (template.backgroundImage) {
-          cardDiv.style.backgroundImage = `url(${template.backgroundImage})`;
-        } else if (template.backgroundColor) {
-          cardDiv.style.backgroundImage = template.backgroundColor;
-        } else {
-          cardDiv.style.background =
-            "linear-gradient(to bottom right, #111827, #1f2937)";
-        }
-
-        const innerHtml = `
-            ${template.elements
-              .filter((el) => el.visible !== false)
-              .map((el) => {
-                const value = el.fieldId ? player.values[el.fieldId] || "" : "";
-                let displayText = value;
-
-                // Handle static text elements
-                if (!el.fieldId) {
-                  if (el.id.includes("location")) displayText = "Location";
-                  else if (el.id.includes("achievements"))
-                    displayText = "Achievements";
-                  else if (el.id.includes("funfact")) displayText = "Fun Fact";
-                }
-
-                const borderRadius =
-                  el.type === "shape" && el.shapeType === "ellipse"
-                    ? "50%"
-                    : `${el.borderRadius || 0}px`;
-
-                if (el.type === "image" && value) {
-                  return `<img src="${value}" crossorigin="anonymous" style="
-                    position: absolute;
-                    left: ${el.x}px;
-                    top: ${el.y}px;
-                    width: ${el.width}px;
-                    height: ${el.height}px;
-                    border-radius: ${borderRadius};
-                    object-fit: cover;
-                  " />`;
-                }
-
-                if (el.type === "shape") {
-                  return `<div style="
-                    position: absolute;
-                    left: ${el.x}px;
-                    top: ${el.y}px;
-                    width: ${el.width}px;
-                    height: ${el.height}px;
-                    background-color: ${getColorWithOpacity(
-                      el.backgroundColor,
-                      el.backgroundOpacity,
-                    )};
-                    border: ${el.borderWidth || 0}px solid ${el.borderColor || "transparent"};
-                    border-radius: ${borderRadius};
-                  "></div>`;
-                }
-
-                return `<div style="
-                  position: absolute;
-                  left: ${el.x}px;
-                  top: ${el.y}px;
-                  width: ${el.width}px;
-                  height: ${el.height}px;
-                  font-size: ${el.fontSize || 16}px;
-                  color: ${el.color || "#000000"};
-                  background-color: ${getColorWithOpacity(
-                    el.backgroundColor,
-                    el.backgroundOpacity,
-                  )};
-                  border: ${el.borderWidth || 0}px solid ${el.borderColor || "transparent"};
-                  border-radius: ${borderRadius};
-                  padding: ${el.padding || 0}px;
-                  font-weight: ${el.fontWeight || "normal"};
-                  text-align: ${el.textAlign || "left"};
-                  line-height: ${el.lineHeight || 1.2};
-                  font-family: ${el.fontFamily || "inherit"};
-                  white-space: ${el.type === "textarea" ? "pre-line" : "normal"};
-                  display: flex;
-                  align-items: ${el.type === "image" ? "center" : "flex-start"};
-                  justify-content: ${
-                    el.textAlign === "center"
-                      ? "center"
-                      : el.textAlign === "right"
-                        ? "flex-end"
-                        : "flex-start"
-                  };
-                ">${displayText.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</div>`;
-              })
-              .join("")}
-        `;
-
-        cardDiv.innerHTML = innerHtml;
-        root.appendChild(cardDiv);
-        container.appendChild(root);
-        document.body.appendChild(container);
-        cardElements.push({ container, cardDiv });
-      }
-
-      // Generate PNGs and add to ZIP
-      for (let i = 0; i < players.length; i++) {
-        const player = players[i];
-        const { cardDiv } = cardElements[i];
-
+      for (const [index, player] of players.entries()) {
+        const handle = player.values.handle || "player";
         try {
-          // Ensure the card is fully rendered before converting to PNG
-          await new Promise((resolve) => setTimeout(resolve, 100));
-          const dataUrl = await exportCardAsPngDataUrl(cardDiv, template);
-          const base64Data = dataUrl.split(",")[1];
+          const card = createRef<HTMLDivElement>();
+          flushSync(() =>
+            root.render(
+              <PlayerCard
+                key={player.id}
+                ref={card}
+                player={player}
+                template={template}
+              />,
+            ),
+          );
+          if (!card.current) throw new Error("Card did not render");
+
+          const dataUrl = await exportCardAsPngDataUrl(
+            card.current,
+            template,
+            scale,
+          );
           const fileName = dedupeFileName(
-            generatePlayerCardFileName(player.values.handle || "player"),
+            generatePlayerCardFileName(handle),
             usedFileNames,
           );
-
-          zip.file(fileName, base64Data, { base64: true });
+          zip.file(fileName, dataUrl.split(",")[1], { base64: true });
         } catch (error) {
-          console.error(
-            `Failed to export card for ${player.values.handle || "player"}:`,
-            error,
-          );
+          failedHandles.push(handle);
+          console.error(`Failed to export card for ${handle}:`, error);
         }
+        onZipProgress({ done: index + 1, total });
       }
 
-      // Clean up temporary elements
-      cardElements.forEach(({ container }) => {
-        document.body.removeChild(container);
-      });
-
-      // Generate and download ZIP
-      const zipBlob = await zip.generateAsync({ type: "blob" });
-      saveAs(zipBlob, generateZipFileName(event));
+      const exportedCount = players.length - failedHandles.length;
+      if (exportedCount > 0) {
+        const zipBlob = await zip.generateAsync({ type: "blob" });
+        saveAs(zipBlob, generateZipFileName(event));
+      }
+      if (failedHandles.length > 0) {
+        alert(
+          `${exportedCount} of ${players.length} cards were exported. These cards are missing: ${failedHandles.join(", ")}.\n\nCheck the photo of each of these players, then export again.`,
+        );
+      }
     } catch (error) {
       alert(
         `Export failed: ${error instanceof Error ? error.message : "Unknown error"}`,
       );
     } finally {
-      setIsExportingAll(false);
+      root.unmount();
+      container.remove();
+      onZipProgress(null);
     }
   };
 
@@ -367,6 +243,35 @@ const ExportButtons: React.FC<ExportButtonsProps> = ({
             />
           </div>
         )}
+
+        {/* PNG size, used by all three exports below */}
+        <div>
+          <label
+            htmlFor="export-scale"
+            className={`block text-sm font-medium mb-1 ${themeClasses.label}`}
+          >
+            PNG size
+          </label>
+          <select
+            id="export-scale"
+            value={scale}
+            onChange={(e) =>
+              onExportScaleChange(Number(e.target.value) as ExportScale)
+            }
+            disabled={zipProgress !== null}
+            className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 ${themeClasses.input}`}
+          >
+            <option value={1}>
+              {`${template.width} × ${template.height} (same as the design)`}
+            </option>
+            <option value={2}>
+              {`${template.width * 2} × ${template.height * 2} (twice the design, sharper)`}
+            </option>
+          </select>
+          <p className={`mt-1 text-sm ${themeClasses.muted}`}>
+            The smaller size exports faster and makes smaller files
+          </p>
+        </div>
 
         {/* Export Single Card */}
         <div>
@@ -404,14 +309,19 @@ const ExportButtons: React.FC<ExportButtonsProps> = ({
         <div>
           <button
             onClick={handleExportAllCards}
-            disabled={players.length === 0 || isExportingAll}
+            disabled={players.length === 0 || zipProgress !== null}
             className={`w-full px-4 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${themeClasses.button.primary.replace("bg-blue-600", "bg-purple-600").replace("hover:bg-blue-700", "hover:bg-purple-700").replace("focus:ring-blue-500", "focus:ring-purple-500")}`}
           >
-            {isExportingAll ? "Exporting..." : "Export All Cards as ZIP"}
+            {!zipProgress
+              ? "Export All Cards as ZIP"
+              : zipProgress.done < zipProgress.total
+                ? `Exporting ${zipProgress.done + 1} of ${zipProgress.total}...`
+                : "Creating the ZIP file..."}
           </button>
           <p className={`mt-1 text-sm ${themeClasses.muted}`}>
-            Export all {players.length} player card
-            {players.length === 1 ? "" : "s"} as a ZIP file
+            {zipProgress
+              ? "Keep this page open until the download starts"
+              : `Export all ${players.length} player card${players.length === 1 ? "" : "s"} as a ZIP file`}
           </p>
         </div>
       </div>
