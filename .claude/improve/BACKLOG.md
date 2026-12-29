@@ -18,17 +18,22 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [x] **box-lower-than-line** A box lower than one line of its text, such as 36px text in a 30px box, still cuts off the bottom of the letters. Check the default template keeps its look.
 - [x] **long-text-cut** Long text boxes do not grow, so with a large text size the last lines are silently cut off. Warn or shrink to fit.
 - [x] **unsubmitted-form** Text typed into the player form but not yet submitted is lost without a question when the tab closes or another player is selected.
+- [ ] **design-line-spacing** On a real design, the long text lines are slightly closer together than in the original. Allow setting the line spacing while drawing.
+- [ ] **player-search** Finding one player among 100 means scrolling. Add search and a "missing photo" filter.
+- [ ] **list-numbers** The list of unreadable text says "player 12 in the list", but the player list shows no numbers. Number its rows.
+- [ ] **zip-close-asks** Reloading or closing the page while a ZIP is being made loses the export without asking. Ask first, as for unsaved changes.
+- [ ] **zip-cancel** Add a Cancel button to the ZIP export, and show its progress outside the Players tab. Edits made during an export are not in that ZIP; say so.
+- [ ] **fonts-not-loaded** Inter, Roboto and Poppins are in the font list but only work if they are installed on the PC; otherwise another font is shown without a word. Bundle or mark them. Also allow importing a font from the drawing dialog.
+- [ ] **design-undo-styles** In the drawing dialog, Ctrl+Z after changing a style removes the last box instead of reverting the style, and there is no redo. Make it take back the last change of any kind.
 - [ ] **replace-event-asks** Import Event and Reset silently drop text that is typed in the player form but not saved. Mention it in the question before replacing the event.
 - [ ] **photo-input-stays** After "Add Player", the photo input still shows the last file name, and picking that same file for the next player does nothing. Empty it.
 - [ ] **missing-ids** Imported event files may lack ids for the event or its players, so players cannot be told apart when editing or deleting. Add ids on import and load.
 - [x] **reimport** Importing a corrected spreadsheet adds 100 duplicates. Offer to update players by handle and keep their photos.
-- [ ] **reimport-shared-handles** When a handle in a corrected spreadsheet is shared by several players, those rows are left out. Say how many rows were not imported, and disable the button when there is nothing to update or add. Offer to remove duplicates from an event that was imported twice.
-- [ ] **reimport-preview** Before updating from a spreadsheet, name the players that will be added and those not in the file. A corrected handle looks like a new player without a photo; let the operator link it to the old one.
-- [ ] **list-numbers** The list of unreadable text says "player 12 in the list", but the player list shows no numbers. Number its rows.
+- [x] **reimport-shared-handles** When a handle in a corrected spreadsheet is shared by several players, those rows are left out. Say how many rows were not imported, and disable the button when there is nothing to update or add. Offer to remove duplicates from an event that was imported twice.
+- [x] **reimport-preview** Before updating from a spreadsheet, name the players that will be added and those not in the file. A corrected handle looks like a new player without a photo; let the operator link it to the old one.
+- [ ] **reimport-duplicates** Offer to remove duplicates from an event that was imported twice, so a corrected spreadsheet can update it again.
+- [ ] **reimport-details** Tell players without a handle or with the same one apart in the "corrected" menu, for example by seed or location. Show the preview also when no handle in the file is known, if the event has players.
 - [ ] **tiny-text-deleted-field** A text box whose field was deleted can still be listed as unreadable, with its raw field id and nothing to focus. Leave it out, or say the box has no field.
-- [ ] **design-line-spacing** On a real design, the long text lines are slightly closer together than in the original. Allow setting the line spacing while drawing.
-- [ ] **design-undo-styles** In the drawing dialog, Ctrl+Z after changing a style removes the last box instead of reverting the style, and there is no redo. Make it take back the last change of any kind.
-- [ ] **fonts-not-loaded** Inter, Roboto and Poppins are in the font list but only work if they are installed on the PC; otherwise another font is shown without a word. Bundle or mark them. Also allow importing a font from the drawing dialog.
 - [ ] **csv-mapping** Spreadsheets arrive with headers like "Gamer Tag" or "Seed #". The operator can already choose a field for each unknown column. What is left: preselect the likely one for common names, such as "Gamer Tag" for Handle. Do not guess for "Name", which may be a real name.
 - [x] **large-art** Backgrounds over 5MB are rejected although they get downscaled anyway. Accept and shrink them. (`large-background-accepted`)
 - [ ] **background-retry** In the Card Background upload, picking the same file again after a failure may do nothing, because the file input is not cleared. A file that cannot be read leaves the button on "Compressing...". Fix both.
@@ -45,10 +50,7 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [ ] **clamp-size** `clampElementToBounds` limits width and height using the position before clamping, so elements off the edge shrink to 20px.
 - [ ] **last-saved** "Last saved" never changes, because the save time is not put back into state. Show the last successful save, or "Not saved" after a failure, so it cannot contradict the save warning.
 - [ ] **field-ids** Two custom fields with the same label get the same id and overwrite each other.
-- [ ] **player-search** Finding one player among 100 means scrolling. Add search and a "missing photo" filter.
 - [x] **zip-progress** Exporting 100 cards takes about 20 seconds with no progress shown, and leaving the Players tab and coming back allows a second export to start. Show "37 of 100" and block double exports.
-- [ ] **zip-close-asks** Reloading or closing the page while a ZIP is being made loses the export without asking. Ask first, as for unsaved changes.
-- [ ] **zip-cancel** Add a Cancel button to the ZIP export, and show its progress outside the Players tab. Edits made during an export are not in that ZIP; say so.
 - [ ] **zip-broken-art** If the logo or another template image is broken, every card fails and the message blames 100 player photos. Name the template art instead and keep the list short.
 - [ ] **zip-name-case** `Ace.png` and `ace.png` can both be in the ZIP and overwrite each other when extracted on Windows. Ignore case in `dedupeFileName`.
 - [x] **design-export-load** Measured on 2026-12-27, see the log. It works; the two items below would make it lighter.

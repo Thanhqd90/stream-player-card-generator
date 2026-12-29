@@ -199,3 +199,15 @@ Unattended, up to 6 cycles, local commits only. Pull request 2 is open and is le
 - **For you to decide:** clearing a cell in the spreadsheet does not clear it in the app. That protects texts typed in the app, but a removed achievement has to be removed by hand.
 
 **Run ended** after 6 of 6 cycles, none parked. The simulation went from 24 to 30 goals and all pass. The commits are local: not pushed and not in pull request 2.
+
+## Run 2026-12-29, night
+
+Unattended, asked for by the user for the next 4 hours. Up to 6 cycles, local commits only.
+
+### Cycle 1, 02:54: reimport-preview and reimport-shared-handles
+- **Two items in one cycle:** both are about the same panel.
+- **Operator notices:** before a corrected spreadsheet changes anything, the app names the new players, those missing from the file, and the rows left out because their handle is shared. A corrected handle can be linked to the old player, so the photo stays. The button is off when there is nothing to update.
+- **Simulation:** 30/31 to 31/31 (new goal `csv-links-corrected-handle`, which failed before).
+- **Review:** approved. Follow-ups: `reimport-duplicates`, `reimport-details`.
+- **Backlog order:** what the user notices most on event day comes first now.
+- **For you to decide:** nothing.

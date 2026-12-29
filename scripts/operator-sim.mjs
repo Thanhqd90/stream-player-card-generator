@@ -228,6 +228,40 @@ async function correctedSpreadsheet(browser, fx) {
   });
 }
 
+// A typo in a handle is corrected in the spreadsheet: still the same player.
+async function correctedHandle(browser, fx) {
+  await mustRun("csv-links-corrected-handle", async () => {
+    const page = await open(browser);
+    const send = (...rows) => page.setInputFiles("#csv-file", { name: "players.csv", mimeType: "text/csv",
+      buffer: Buffer.from(toCsv([["Handle", "Location"], ...rows])) });
+    await send(["Ace", "Boston"], ["Player7", "Austin"], ["Gone", "Paris"]);
+    await page.getByText(/imported 3 players/).waitFor();
+    await page.setInputFiles("#bulk-photo-files", [fx.photos[6]]);
+    await page.getByText(/Matched and updated/).waitFor({ timeout: 30000 });
+    const before = (await stored(page)).players;
+    await send(["Ace", "Boston"], ["PlayerSeven", "Dallas"], ["Dee", "Rome"]);
+    // Before anything changes: who is new, and who is missing.
+    const link = page.getByLabel("PlayerSeven", { exact: false });
+    await link.waitFor({ timeout: 3000 });
+    const missing = await page.getByText(/^Not in the file.*Player7, Gone/).count();
+    await link.selectOption({ label: "Player7, corrected" });
+    await page.getByRole("button", { name: /^Update 2 players and add 1/ }).click();
+    const after = (await stored(page)).players;
+    const seven = after.find((p) => p.id === before[1].id);
+    const linked = after.length === 4 && seven?.values.handle === "PlayerSeven" &&
+      seven.values.location === "Dallas" && !!seven.values.playerPhoto;
+    // Nothing can be updated when all handles are shared: say so, change nothing.
+    await send(["Ace", "Oslo"], ["Ace", "Bergen"]);
+    const button = page.getByRole("button", { name: /^Update 0 players/ });
+    await button.waitFor({ timeout: 3000 });
+    const blocked = await button.isDisabled();
+    const told = await page.getByText(/2 rows will be left out.*Ace/).count();
+    goal("csv-links-corrected-handle", missing && linked && blocked && told,
+      `missing players named first: ${!!missing}, corrected handle keeps the player and photo: ${linked}, shared handles explained: ${!!told}, empty update blocked: ${blocked}`);
+    await page.context().close();
+  });
+}
+
 async function photosSurviveReload(browser, fx) {
   await mustRun("photos-survive-reload", async () => {
     const page = await open(browser);
@@ -867,7 +901,7 @@ try {
   if (!up) throw new Error("server did not start");
   stamp("server ready");
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
-  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), photosSurviveReload(browser, fx),
+  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
     designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {

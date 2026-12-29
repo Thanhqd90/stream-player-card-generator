@@ -8,7 +8,7 @@ import {
   readCsv,
   SKIP_COLUMN,
 } from "../utils/csv";
-import { mergePlayers } from "../utils/mergePlayers";
+import { handleKey, mergePlayers } from "../utils/mergePlayers";
 import { Player, FieldDefinition } from "../types/player";
 import { themeClasses } from "../utils/themeClasses";
 
@@ -24,6 +24,9 @@ interface CsvImporterProps {
 const MAX_NAMES = 10;
 const countPlayers = (count: number) =>
   `${count} player${count === 1 ? "" : "s"}`;
+const countRows = (count: number) =>
+  `${count} row${count === 1 ? " was" : "s were"}`;
+const nameOf = (player: Player) => player.values.handle || "Unnamed Player";
 const listNames = (names: string[]) =>
   names.slice(0, MAX_NAMES).join(", ") +
   (names.length > MAX_NAMES ? ` and ${names.length - MAX_NAMES} more` : "");
@@ -42,6 +45,8 @@ const CsvImporter: React.FC<CsvImporterProps> = ({
   const [pendingTable, setPendingTable] = useState<CsvTable | null>(null);
   const [choices, setChoices] = useState<ColumnTargets>({});
   const [addsAll, setAddsAll] = useState(false);
+  // Existing players whose handle was corrected in the file, by new handle.
+  const [links, setLinks] = useState<Record<string, string>>({});
 
   const importTable = (
     table: CsvTable,
@@ -58,7 +63,7 @@ const CsvImporter: React.FC<CsvImporterProps> = ({
     }
 
     const merge = updatesExisting
-      ? mergePlayers(existingPlayers, players)
+      ? mergePlayers(existingPlayers, players, links)
       : null;
     if (merge) onUpdatePlayers(merge.players, result.fields);
     else onImportPlayers(players, result.fields);
@@ -67,14 +72,14 @@ const CsvImporter: React.FC<CsvImporterProps> = ({
     setImportMessage(
       [
         merge
-          ? `Updated ${countPlayers(merge.updated)} and added ${merge.added}.`
+          ? `Updated ${countPlayers(merge.updated)} and added ${merge.added.length}.`
           : `Successfully imported ${countPlayers(players.length)}.`,
         merge &&
           merge.ambiguous.length > 0 &&
-          `Not changed, because several players share this handle: ${listNames(merge.ambiguous)}. Edit them by hand.`,
+          `${countRows(merge.ambiguousCount)} left out, because several players share the handle: ${listNames(merge.ambiguous)}. Edit them by hand.`,
         merge &&
           merge.notInImport.length > 0 &&
-          `${countPlayers(merge.notInImport.length)} not in the file ${merge.notInImport.length === 1 ? "was" : "were"} kept: ${listNames(merge.notInImport.map(({ values }) => values.handle || "Unnamed Player"))}.`,
+          `${countPlayers(merge.notInImport.length)} not in the file ${merge.notInImport.length === 1 ? "was" : "were"} kept: ${listNames(merge.notInImport.map(nameOf))}.`,
         newFields.length > 0 &&
           `New fields: ${newFields.map((field) => field.label).join(", ")}. Add them to the card in the Template Editor.`,
         skippedRows > 0 &&
@@ -104,14 +109,17 @@ const CsvImporter: React.FC<CsvImporterProps> = ({
   );
 
   // What an update would do with the columns as chosen now.
-  const preview =
+  const pendingPlayers =
     pendingTable && missingFields.length === 0
-      ? mergePlayers(
-          existingPlayers,
-          createPlayersFromCsv(pendingTable, targets, fields).players,
-        )
+      ? createPlayersFromCsv(pendingTable, targets, fields).players
       : null;
-  const knownCount = preview ? preview.updated + preview.ambiguous.length : 0;
+  const unlinked =
+    pendingPlayers && mergePlayers(existingPlayers, pendingPlayers);
+  const preview =
+    pendingPlayers && mergePlayers(existingPlayers, pendingPlayers, links);
+  const knownCount = unlinked
+    ? unlinked.updated + unlinked.ambiguous.length
+    : 0;
   const updatesExisting = knownCount > 0 && !addsAll;
 
   const handleFileSelect = async (
@@ -125,6 +133,7 @@ const CsvImporter: React.FC<CsvImporterProps> = ({
     setPendingTable(null);
     setChoices({});
     setAddsAll(false);
+    setLinks({});
 
     try {
       const table = readCsv(await file.text());
@@ -327,17 +336,90 @@ const CsvImporter: React.FC<CsvImporterProps> = ({
                 </label>
               </fieldset>
             )}
+            {preview && unlinked && updatesExisting && (
+              <div className={`space-y-2 text-sm ${themeClasses.label}`}>
+                {preview.ambiguousCount > 0 && (
+                  <p className="text-red-700 dark:text-red-300">
+                    {`${preview.ambiguousCount} row${preview.ambiguousCount === 1 ? "" : "s"} will be left out, because several players share the handle: ${listNames(preview.ambiguous)}`}
+                  </p>
+                )}
+                {preview.notInImport.length > 0 && (
+                  <p>
+                    {`Not in the file, but kept: ${listNames(preview.notInImport.map(nameOf))}`}
+                  </p>
+                )}
+                {unlinked.added.length > 0 && (
+                  <>
+                    <p>
+                      {unlinked.notInImport.length > 0
+                        ? "New in the file. If a handle was only corrected, choose the player it belongs to, so the photo stays:"
+                        : `New in the file: ${listNames(unlinked.added.map(nameOf))}`}
+                    </p>
+                    {unlinked.notInImport.length > 0 && (
+                      <ul className="max-h-60 space-y-1 overflow-y-auto">
+                        {unlinked.added.map((player, index) => {
+                          const key = handleKey(player);
+                          const isUnique =
+                            !!key &&
+                            unlinked.added.filter((p) => handleKey(p) === key)
+                              .length === 1;
+                          return (
+                            <li key={index}>
+                              <label className="flex items-center gap-2">
+                                <span className="min-w-0 flex-1 break-words">
+                                  {nameOf(player)}
+                                </span>
+                                {isUnique && (
+                                  <select
+                                    value={links[key] ?? ""}
+                                    onChange={(e) =>
+                                      setLinks({
+                                        ...links,
+                                        [key]: e.target.value,
+                                      })
+                                    }
+                                    className={`w-40 rounded px-2 py-1 ${themeClasses.input}`}
+                                  >
+                                    <option value="">New player</option>
+                                    {unlinked.notInImport
+                                      .filter(
+                                        ({ id }) =>
+                                          id === links[key] ||
+                                          !Object.values(links).includes(id),
+                                      )
+                                      .map((old) => (
+                                        <option key={old.id} value={old.id}>
+                                          {nameOf(old)}, corrected
+                                        </option>
+                                      ))}
+                                  </select>
+                                )}
+                              </label>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
+                  </>
+                )}
+              </div>
+            )}
             <div className="flex gap-3">
               <button
                 type="button"
                 onClick={() =>
                   importTable(pendingTable, targets, updatesExisting)
                 }
-                disabled={missingFields.length > 0}
+                disabled={
+                  missingFields.length > 0 ||
+                  (!!preview &&
+                    updatesExisting &&
+                    preview.updated + preview.added.length === 0)
+                }
                 className={`rounded px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50 ${themeClasses.button.primary}`}
               >
                 {preview && updatesExisting
-                  ? `Update ${countPlayers(preview.updated)} and add ${preview.added}`
+                  ? `Update ${countPlayers(preview.updated)} and add ${preview.added.length}`
                   : `Import ${countPlayers(pendingTable.rows.length)}`}
               </button>
               <button
