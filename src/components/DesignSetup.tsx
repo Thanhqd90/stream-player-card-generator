@@ -15,6 +15,8 @@ import {
   Design,
   DesignBox,
   isBoldByDefault,
+  MAX_FONT_SIZE,
+  MIN_FONT_SIZE,
 } from "../utils/designTemplate";
 import { BUILTIN_FONTS } from "../utils/fonts";
 import { CardElementContent, getElementBoxStyle } from "../utils/renderCardElement";
@@ -70,6 +72,32 @@ const hasOwnTemplate = (template: CardTemplate) =>
   !!template.backgroundImage ||
   JSON.stringify(template.elements) !==
     JSON.stringify(createDefaultEvent().template.elements);
+
+// Keeps what is being typed until the field is left, so it can be emptied and
+// retyped. Leaving it empty goes back to the automatic size.
+const TextSizeInput: React.FC<{
+  label: string;
+  size: number;
+  onChange: (size: number | undefined) => void;
+}> = ({ label, size, onChange }) => {
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <input
+      type="number"
+      aria-label={label}
+      title="Text size in pixels. Empty it for the automatic size."
+      min={MIN_FONT_SIZE}
+      max={MAX_FONT_SIZE}
+      value={typed ?? size}
+      onChange={(e) => {
+        setTyped(e.target.value);
+        onChange(Number(e.target.value) || undefined);
+      }}
+      onBlur={() => setTyped(null)}
+      className={`w-16 rounded px-2 py-1 ${themeClasses.input}`}
+    />
+  );
+};
 
 const DesignSetup: React.FC<DesignSetupProps> = ({
   fields,
@@ -237,6 +265,14 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
   const fontNames = Array.from(
     new Set([...BUILTIN_FONTS, ...fonts.map((font) => font.name)]),
   );
+
+  const elementOf = (box: DrawnBox, label: string) =>
+    createDesignElement(
+      { ...box, color: textColor(box) },
+      { id: box.id, label, type: typeOf(box) },
+      0,
+      design!,
+    );
 
   const applyFontToAll = ({ fontFamily, isItalic }: DrawnBox) => {
     setLastFont({ fontFamily, isItalic });
@@ -422,12 +458,7 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
                     .map((box) => {
                       const label =
                         fieldOf(box)?.label ?? (box.name.trim() || "New field");
-                      const element = createDesignElement(
-                        { ...box, color: textColor(box) },
-                        { id: box.id, label, type: typeOf(box) },
-                        0,
-                        design.width,
-                      );
+                      const element = elementOf(box, label);
                       const value = isPhoto(box) ? SAMPLE_PHOTO : label;
                       return (
                         <div key={box.id} style={getElementBoxStyle(element)}>
@@ -592,6 +623,18 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
                           <option value="center">Center</option>
                           <option value="right">Right</option>
                         </select>
+                        <label
+                          className={`flex items-center gap-2 ${themeClasses.label}`}
+                        >
+                          Size (px)
+                          <TextSizeInput
+                            label={`Text size of box ${index + 1}`}
+                            size={elementOf(box, "").fontSize!}
+                            onChange={(fontSize) =>
+                              updateBox(box.id, { fontSize })
+                            }
+                          />
+                        </label>
                         {boxes.some(
                           (other) =>
                             !other.isCoverOnly &&

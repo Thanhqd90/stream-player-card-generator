@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { createDefaultEvent } from "./defaultEvent";
-import { applyDesign, DesignBox } from "./designTemplate";
+import { applyDesign, createDesignElement, DesignBox } from "./designTemplate";
 
 const { fields, template } = createDefaultEvent();
 const design = { image: "data:image/png;base64,x", width: 1000, height: 1400 };
@@ -105,4 +105,34 @@ test("long text fits three lines, and stays readable in a tall box", () => {
   expect(sizeFor(175) * 3).toBeLessThanOrEqual(175);
   expect(sizeFor(175)).toBeGreaterThan(45);
   expect(sizeFor(900)).toBeLessThan(60);
+});
+
+test("text larger than its box grows around the middle, long text does not", () => {
+  const [large, small, long] = applyDesign(fields, template, design, [
+    box({ fieldId: "handle", fontSize: 150 }),
+    box({ fieldId: "location", fontSize: 20 }),
+    box({ fieldId: "funFact", fontSize: 40 }),
+  ]).template.elements;
+  expect(large).toMatchObject({ fontSize: 150, y: 160, height: 180, lineHeight: 1.2 });
+  expect(small).toMatchObject({ fontSize: 20, y: 200, height: 100, lineHeight: 5 });
+  expect(long).toMatchObject({ fontSize: 40, y: 200, height: 100, lineHeight: 1.3 });
+});
+
+test("text sizes stay within what a card can show", () => {
+  const sizes = [1, 9999].map(
+    (fontSize) =>
+      applyDesign(fields, template, design, [box({ fieldId: "handle", fontSize })])
+        .template.elements[0].fontSize,
+  );
+  expect(sizes).toEqual([8, 500]);
+});
+
+test("large text at the edge of the card is not cut off, and the preview agrees", () => {
+  for (const y of [0, 1360]) {
+    const edge = box({ fieldId: "handle", y, height: 40, fontSize: 100 });
+    const [saved] = applyDesign(fields, template, design, [edge]).template.elements;
+    const field = fields.find((candidate) => candidate.id === "handle")!;
+    expect(saved).toEqual(createDesignElement(edge, field, 1, design));
+    expect(saved).toMatchObject({ y: y === 0 ? 0 : 1280, height: 120, lineHeight: 1.2 });
+  }
 });

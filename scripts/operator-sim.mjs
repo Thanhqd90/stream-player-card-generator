@@ -405,6 +405,49 @@ async function sampleTextCovered(browser) {
   });
 }
 
+// Text in a design is rarely exactly as tall as the box drawn around it.
+async function textSizes(browser, fx) {
+  await mustRun("design-text-size", async () => {
+    const page = await open(browser);
+    await page.getByRole("button", { name: /Setup/ }).click();
+    await page.setInputFiles("#design-file", fx.file("background.png"));
+    const canvas = page.getByTestId("design-canvas");
+    await canvas.waitFor();
+    const draw = async (y1, y2) => {
+      const box = await canvas.boundingBox();
+      await page.mouse.move(box.x + box.width * 0.25, box.y + box.height * y1);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * 0.75, box.y + box.height * y2, { steps: 4 });
+      await page.mouse.up();
+    };
+    await draw(0.5, 0.55);
+    const size = page.getByLabel("Text size of box 1");
+    const automatic = await size.inputValue({ timeout: 2000 });
+    // Larger than the box: it has to stay in place without being cut off.
+    await size.fill("130");
+    const shown = await canvas.getByText("Handle", { exact: true })
+      .evaluate((el) => getComputedStyle(el).fontSize);
+    await draw(0.7, 0.75);
+    await page.getByLabel("Field for box 2").selectOption({ label: "Location" });
+    const second = page.getByLabel("Text size of box 2");
+    await second.fill("20");
+    // Emptying the size goes back to the automatic one.
+    await second.fill("");
+    await second.blur();
+    const reset = await second.inputValue();
+    await page.getByRole("button", { name: "Create template" }).click();
+    await canvas.waitFor({ state: "detached" });
+    const [handle, location] = (await stored(page)).template.elements;
+    // The design is 2000px tall, so the middle of the first box is at 1050.
+    const centered = Math.abs(handle.y + handle.height / 2 - 1050) <= 4;
+    goal("design-text-size", shown === "130px" && handle.fontSize === 130 && handle.height >= 150 &&
+      centered && Math.abs(Number(automatic) - 60) <= 3 && Math.abs(Number(reset) - 60) <= 3 &&
+      location.fontSize === Number(reset),
+      `automatic ${automatic}, shown ${shown}, saved ${handle.fontSize} in ${handle.height}px, centered: ${centered}, emptied: ${reset}`);
+    await page.context().close();
+  });
+}
+
 // The operator copies the look of the design while drawing, and sees it at once.
 async function boxStyles(browser, fx) {
   await mustRun("design-box-style", async () => {
@@ -589,7 +632,7 @@ try {
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
   await Promise.all([spreadsheets(browser, fx), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
-    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), zipMatchesPreview(browser, fx)]);
+    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), zipMatchesPreview(browser, fx)]);
 } catch (error) {
   broke = true;
   console.error("SIMULATION BROKE:", error);

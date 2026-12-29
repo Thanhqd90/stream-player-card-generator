@@ -141,3 +141,15 @@ A single cycle requested by the user.
 - **Review:** changes requested, then approved. Fixed: Ctrl+Z while typing in the border field deleted a box. Follow-ups: `design-text-size`, `design-undo-styles`, `fonts-not-loaded`.
 - **For you to decide:** nothing.
 - **Run ended.** Not pushed or merged.
+
+## Run 2026-12-28, evening
+
+A single cycle requested by the user.
+
+### Cycle 1, 21:57: design-text-size
+- **Operator notices:** every text box has a size in pixels, shown live while drawing. Emptying it goes back to the automatic size. Text larger than its box stays where it was drawn instead of being cut off.
+- **Tried on a real design:** the text sizes can now be matched. Line spacing of long text still differs slightly.
+- **Simulation:** 23/24 to 24/24 (new goal `design-text-size`, which failed before).
+- **Review:** changes requested, then approved. Fixed: enlarged text at the edge of the card was cut off and differed from the preview. Follow-ups: `long-names-cut`, `long-text-cut`, `design-line-spacing`.
+- **For you to decide:** nothing.
+- **Run ended.** The user asked for a pull request with this and the previous cycle.
