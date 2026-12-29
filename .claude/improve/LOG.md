@@ -177,3 +177,10 @@ Unattended, up to 6 cycles, local commits only. Pull request 2 is open and is le
 - **Simulation:** 26/27 to 27/27 (new goal `low-box-shows-letters`, which failed before).
 - **Review:** approved, no follow-up worth a backlog item.
 - **For you to decide:** nothing. A template that relied on cut-off letters now shows smaller text there; a higher box brings the size back.
+
+### Cycle 4, 00:24: tiny-text-open
+- **Operator notices:** clicking a name in the list of unreadable text opens that player with the cursor in the text to shorten. Players with the same handle or none are told apart by their place in the player list.
+- **Simulation:** 27/28 to 28/28 (new goal `tiny-text-opens-player`, which failed before).
+- **Review:** approved. Follow-ups: `list-numbers`, `tiny-text-deleted-field`.
+- **Backlog:** `text-overflow` is ticked, because cycles 1 and 2 covered it. `unsubmitted-form` and `reimport` moved to the top, because both cost the operator work.
+- **For you to decide:** nothing.

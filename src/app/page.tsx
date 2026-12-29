@@ -349,6 +349,16 @@ export default function Home() {
                   onExportScaleChange={(exportScale) =>
                     updateEvent({ exportScale })
                   }
+                  onOpenPlayer={(playerId, fieldId) => {
+                    setSelectedPlayerId(playerId);
+                    setEditingPlayer(playerId);
+                    // Once the form shows this player.
+                    setTimeout(() => {
+                      const input = document.getElementById(fieldId);
+                      input?.scrollIntoView({ block: "center" });
+                      input?.focus({ preventScroll: true });
+                    }, 0);
+                  }}
                   zipProgress={zipProgress}
                   onZipProgress={setZipProgress}
                 />

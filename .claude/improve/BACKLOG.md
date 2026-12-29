@@ -14,9 +14,13 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [x] **design-text-size** Text is always sized from the height of its box, so on the user's real card the name came out smaller than in the design. Add a text size per box, shown live while drawing.
 - [x] **long-names-cut** A handle or location too wide for its box wraps to a hidden second line and is cut off in the preview and the export. The drawing screen shows only the short field label, so the operator does not notice. Shrink the text to fit, or list the affected players before export.
 - [x] **tiny-text-list** Long text now shrinks until it fits, however small that gets. Before export, list the players and fields whose text became too small to read, so the operator can shorten them. Name the field and the player.
-- [ ] **tiny-text-open** Let the operator click a player in the list of unreadable text to open that player, and tell players with the same or no handle apart, for example by row number.
+- [x] **tiny-text-open** Let the operator click a player in the list of unreadable text to open that player, and tell players with the same or no handle apart, for example by row number.
 - [x] **box-lower-than-line** A box lower than one line of its text, such as 36px text in a 30px box, still cuts off the bottom of the letters. Check the default template keeps its look.
 - [x] **long-text-cut** Long text boxes do not grow, so with a large text size the last lines are silently cut off. Warn or shrink to fit.
+- [ ] **unsubmitted-form** Text typed into the player form but not yet submitted is lost without a question when the tab closes or another player is selected.
+- [ ] **reimport** Importing a corrected spreadsheet adds 100 duplicates. Offer to update players by handle and keep their photos.
+- [ ] **list-numbers** The list of unreadable text says "player 12 in the list", but the player list shows no numbers. Number its rows.
+- [ ] **tiny-text-deleted-field** A text box whose field was deleted can still be listed as unreadable, with its raw field id and nothing to focus. Leave it out, or say the box has no field.
 - [ ] **design-line-spacing** On a real design, the long text lines are slightly closer together than in the original. Allow setting the line spacing while drawing.
 - [ ] **design-undo-styles** In the drawing dialog, Ctrl+Z after changing a style removes the last box instead of reverting the style, and there is no redo. Make it take back the last change of any kind.
 - [ ] **fonts-not-loaded** Inter, Roboto and Poppins are in the font list but only work if they are installed on the PC; otherwise another font is shown without a word. Bundle or mark them. Also allow importing a font from the drawing dialog.
@@ -28,8 +32,7 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [x] **photo-names** Photos for handles with characters that filenames cannot contain never match, and duplicate handles match only the last player. List players still missing a photo. (`photos-match-filenames`)
 - [ ] **photo-help** When a photo cannot be opened, say to save it as JPG or PNG (iPhone HEIC files). Show the list of players without a photo at any time, not only right after a bulk upload.
 - [ ] **background-fit** Art of unknown size is always cropped to cover the card. Offer fit, fill and position controls beside "Match card to image size".
-- [ ] **text-overflow** Long handles are cut off without warning, also in boxes drawn on a design. Offer shrink-to-fit per text element and flag the cards that overflow.
-- [ ] **reimport** Importing a corrected spreadsheet adds 100 duplicates. Offer to update players by handle and keep their photos.
+- [x] **text-overflow** Long handles are cut off without warning, also in boxes drawn on a design. Offer shrink-to-fit per text element and flag the cards that overflow.
 - [x] **security-updates** Update `next` and `eslint-config-next` to 16.5.3 and `papaparse` to 5.7.2: npm audit reports a critical advisory in the installed Next.js. Read the upgrade notes first.
 - [ ] **deleted-player-edit** Deleting the player being edited leaves `editingPlayer` set in `page.tsx`, so saving the form does nothing and loses the entry.
 - [ ] **preview-escaping** The new-tab preview writes the handle into HTML unescaped, so a handle or shared event file can break the page or run script.
@@ -38,7 +41,6 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [ ] **last-saved** "Last saved" never changes, because the save time is not put back into state. Show the last successful save, or "Not saved" after a failure, so it cannot contradict the save warning.
 - [ ] **field-ids** Two custom fields with the same label get the same id and overwrite each other.
 - [ ] **player-search** Finding one player among 100 means scrolling. Add search and a "missing photo" filter.
-- [ ] **unsubmitted-form** Text typed into the player form but not yet submitted is lost without a question when the tab closes or another player is selected.
 - [x] **zip-progress** Exporting 100 cards takes about 20 seconds with no progress shown, and leaving the Players tab and coming back allows a second export to start. Show "37 of 100" and block double exports.
 - [ ] **zip-close-asks** Reloading or closing the page while a ZIP is being made loses the export without asking. Ask first, as for unsaved changes.
 - [ ] **zip-cancel** Add a Cancel button to the ZIP export, and show its progress outside the Players tab. Edits made during an export are not in that ZIP; say so.

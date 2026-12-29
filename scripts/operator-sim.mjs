@@ -623,6 +623,40 @@ async function longTextFits(browser) {
   });
 }
 
+// From the list of unreadable text straight to the text to shorten, also when
+// several players have the same handle or none.
+async function openTinyText(browser) {
+  await mustRun("tiny-text-opens-player", async () => {
+    const first = await open(browser);
+    const event = await stored(first);
+    await first.context().close();
+    const story = (name) => [name, ...Array(9).fill("a line of a long story")].join("\n");
+    event.players = [
+      { id: "ok", values: { handle: "Ace", funFact: "Coffee" } },
+      { id: "twin1", values: { handle: "Twin", funFact: story("First") } },
+      { id: "twin2", values: { handle: "Twin", funFact: story("Second") } },
+      { id: "nameless", values: { handle: "", funFact: story("Third") } },
+      { id: "unique", values: { handle: "Solo", funFact: story("Fourth") } },
+    ];
+    event.selectedPlayerId = "ok";
+    const page = await open(browser, ([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(event)]);
+    const items = page.getByTestId("tiny-text-list").locator("li");
+    await items.first().waitFor({ timeout: 5000 });
+    const texts = await items.allInnerTexts();
+    await items.nth(1).getByRole("button").click({ timeout: 2000 });
+    const story2 = page.locator("#funFact");
+    await page.waitForTimeout(200);
+    const opened = (await story2.inputValue()).startsWith("Second");
+    const focused = await story2.evaluate((el) => el === document.activeElement);
+    const shown = (await page.getByTestId("card-preview").innerText()).includes("Second");
+    const distinct = new Set(texts).size === 4 && texts[0].includes("2") && texts[1].includes("3") &&
+      texts[2].includes("4") && texts[3] === "Solo: Fun Fact";
+    goal("tiny-text-opens-player", opened && focused && shown && distinct,
+      `form opened: ${opened}, cursor in the text: ${focused}, preview shown: ${shown}, list: ${texts.join(" | ")}`);
+    await page.context().close();
+  });
+}
+
 async function zipMatchesPreview(browser, fx) {
   await mustRun("zip-matches-single-export", async () => {
     const first = await open(browser);
@@ -744,7 +778,7 @@ try {
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
   await Promise.all([spreadsheets(browser, fx), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
-    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), zipMatchesPreview(browser, fx)]);
+    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {
   broke = true;
   console.error("SIMULATION BROKE:", error);

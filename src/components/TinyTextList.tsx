@@ -9,6 +9,7 @@ interface TinyTextListProps {
   players: Player[];
   template: CardTemplate;
   fields: FieldDefinition[];
+  onOpenPlayer: (playerId: string, fieldId: string) => void;
 }
 
 // Tells the operator which texts to shorten before exporting all cards.
@@ -16,6 +17,7 @@ const TinyTextList: React.FC<TinyTextListProps> = ({
   players,
   template,
   fields,
+  onOpenPlayer,
 }) => {
   const [found, setFound] = useState<TinyText[]>([]);
 
@@ -64,12 +66,20 @@ const TinyTextList: React.FC<TinyTextListProps> = ({
           : `${found.length} players have text that is too small to read`}
       </p>
       <p className="mt-1">
-        It shrank to fit its box. Shorten the text, or make the box larger.
+        It shrank to fit its box. Click a player to shorten
+        the text, or make the box larger in the Template Editor.
       </p>
       <ul className="mt-2 max-h-40 list-disc space-y-1 overflow-y-auto pl-5">
-        {found.map(({ playerId, handle, fields: labels }) => (
+        {found.map(({ playerId, name, fields: tinyFields }) => (
           <li key={playerId} className="break-words">
-            {handle}: {labels.join(", ")}
+            <button
+              type="button"
+              onClick={() => onOpenPlayer(playerId, tinyFields[0].id)}
+              className="text-left underline hover:no-underline"
+            >
+              {name}
+            </button>
+            : {tinyFields.map((field) => field.label).join(", ")}
           </li>
         ))}
       </ul>

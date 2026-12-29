@@ -6,15 +6,24 @@ import { CardElementContent, getElementBoxStyle } from "./renderCardElement";
 
 export interface TinyText {
   playerId: string;
-  handle: string;
-  /** Labels of the fields to shorten. */
-  fields: string[];
+  /** The handle, with the place in the player list if that is not enough. */
+  name: string;
+  /** The fields to shorten. */
+  fields: { id: string; label: string }[];
 }
 
 // 10px on a 500px wide card. Cards are shown at very different sizes, so what
 // is readable depends on the size of the card and not on pixels alone.
 const MIN_READABLE_PART_OF_WIDTH = 0.02;
 const PLAYERS_PER_STEP = 5;
+
+function describePlayer(player: Player, players: Player[]): string {
+  const { handle } = player.values;
+  const isUnique =
+    !!handle && players.filter((p) => p.values.handle === handle).length === 1;
+  if (isUnique) return handle;
+  return `${handle || "Player without a handle"} (player ${players.indexOf(player) + 1} in the list)`;
+}
 
 const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
 
@@ -77,8 +86,11 @@ export async function findTinyText(
         if (tiny.length === 0) return;
         found.push({
           playerId: step[index].id,
-          handle: step[index].values.handle || "Player without a handle",
-          fields: [...new Set(tiny)].map((id) => labels.get(id) ?? id),
+          name: describePlayer(step[index], players),
+          fields: [...new Set(tiny)].map((id) => ({
+            id,
+            label: labels.get(id) ?? id,
+          })),
         });
       });
     }
