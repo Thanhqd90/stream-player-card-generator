@@ -717,6 +717,7 @@ const TemplateEditor: React.FC<TemplateEditorProps> = ({
                         element={element}
                         player={previewPlayer}
                         placeholder={!previewPlayer}
+                        fitText={!!previewPlayer}
                       />
 
                       {/* Resize handles - only show when selected and not locked */}

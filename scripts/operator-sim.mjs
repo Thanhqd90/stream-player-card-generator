@@ -511,6 +511,67 @@ async function boxStyles(browser, fx) {
   });
 }
 
+// One player in a hundred has a very long name or story. It must not be cut off.
+async function longTextFits(browser) {
+  await mustRun("long-text-fits", async () => {
+    const first = await open(browser);
+    const event = await stored(first);
+    await first.context().close();
+    const story = Array.from({ length: 9 }, (_, i) => `Line ${i + 1} of a long story`).join("\n");
+    event.players = [
+      { id: "short", values: { handle: "Ace", location: "Seattle", achievement1: "Top 8", funFact: "Coffee" } },
+      { id: "long", values: { handle: "AVeryLongGamerTagThatWillNotFitOnTheCard2026",
+        location: "A small town with a remarkably long name, somewhere in the north of Washington State",
+        achievement1: "Won the regional championship twice and finished in the top eight of the world finals",
+        funFact: story } },
+    ];
+    event.selectedPlayerId = "short";
+    // Room for two lines: text that wraps and fits has to keep its size.
+    Object.assign(event.template.elements.find((e) => e.fieldId === "achievement1"), { height: 84, zIndex: 3 });
+    const page = await open(browser, ([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(event)]);
+    // The size of each text, and whether any of it is outside its box.
+    const measure = () => page.getByTestId("card-preview").evaluate((preview) => {
+      const texts = {};
+      const walker = document.createTreeWalker(preview, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      while (walker.nextNode()) {
+        const text = walker.currentNode;
+        const box = text.parentElement.parentElement.getBoundingClientRect();
+        range.selectNodeContents(text);
+        const rects = [...range.getClientRects()];
+        const key = text.data.slice(0, 5);
+        texts[key] = {
+          size: parseFloat(getComputedStyle(text.parentElement).fontSize),
+          cut: Math.max(...rects.map((r) => r.right)) > box.right + 1 ||
+            Math.max(...rects.map((r) => (r.top + r.bottom) / 2)) > box.bottom,
+        };
+      }
+      return texts;
+    });
+    const short = await measure();
+    await page.getByText("AVeryLong", { exact: false }).first().click();
+    await page.getByTestId("card-preview").getByText("AVeryLong", { exact: false }).waitFor({ timeout: 5000 });
+    const long = await measure();
+    const cut = Object.keys(long).filter((key) => long[key].cut);
+    const kept = short["Ace"].size === 36 && short["Seatt"].size === 18 && short["Coffe"].size === 16 &&
+      long["Won t"].size === 16;
+    // The ZIP is rendered separately, so it has to shrink the text in the same way.
+    const download = async (name) => {
+      const [d] = await Promise.all([page.waitForEvent("download", { timeout: 30000 }),
+        page.getByRole("button", { name }).click()]);
+      return readFile(await d.path());
+    };
+    const single = await download(/Export Current Card/);
+    const zip = await JSZip.loadAsync(await download(/Export All Cards/));
+    const zipped = await zip.file(/AVeryLong/)[0].async("nodebuffer");
+    const [a, b] = await Promise.all([single, zipped].map((f) => sharp(f).removeAlpha().raw().toBuffer()));
+    await writeFile(path.join(DIR, "long.png"), zipped);
+    goal("long-text-fits", !cut.length && kept && a.equals(b),
+      `cut off: ${cut.join(", ") || "nothing"}, text that fits keeps its size: ${kept}, handle at ${long["AVery"].size}px, ZIP same as single: ${a.equals(b)}`);
+    await page.context().close();
+  });
+}
+
 async function zipMatchesPreview(browser, fx) {
   await mustRun("zip-matches-single-export", async () => {
     const first = await open(browser);
@@ -632,7 +693,7 @@ try {
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
   await Promise.all([spreadsheets(browser, fx), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
-    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), zipMatchesPreview(browser, fx)]);
+    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {
   broke = true;
   console.error("SIMULATION BROKE:", error);

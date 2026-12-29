@@ -153,3 +153,14 @@ A single cycle requested by the user.
 - **Review:** changes requested, then approved. Fixed: enlarged text at the edge of the card was cut off and differed from the preview. Follow-ups: `long-names-cut`, `long-text-cut`, `design-line-spacing`.
 - **For you to decide:** nothing.
 - **Run ended.** The user asked for a pull request with this and the previous cycle.
+
+## Run 2026-12-28, night
+
+Unattended, up to 6 cycles, local commits only. Pull request 2 is open and is left alone.
+
+### Cycle 1, 22:01: long-names-cut and long-text-cut
+- **Two items in one cycle:** same cause, same fix.
+- **Operator notices:** a name, location or story too long for its box shrinks until all of it is visible, in the preview, the PNG and the ZIP. Text that already fits looks as before.
+- **Simulation:** 24/25 to 25/25 (new goal `long-text-fits`, which failed before).
+- **Review:** approved. Follow-ups: `tiny-text-list`, `box-lower-than-line`.
+- **For you to decide:** nothing. In the drawing dialog the samples do not shrink, because they show field names and not real players.
