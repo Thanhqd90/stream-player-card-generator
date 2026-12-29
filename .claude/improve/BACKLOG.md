@@ -19,11 +19,12 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [x] **long-text-cut** Long text boxes do not grow, so with a large text size the last lines are silently cut off. Warn or shrink to fit.
 - [x] **unsubmitted-form** Text typed into the player form but not yet submitted is lost without a question when the tab closes or another player is selected.
 - [x] **design-line-spacing** On a real design, the long text lines are slightly closer together than in the original. Allow setting the line spacing while drawing.
-- [ ] **zip-close-asks** Reloading or closing the page while a ZIP is being made loses the export without asking. Ask first, as for unsaved changes.
-- [ ] **zip-cancel** Add a Cancel button to the ZIP export, and show its progress outside the Players tab. Edits made during an export are not in that ZIP; say so.
+- [x] **zip-close-asks** Reloading or closing the page while a ZIP is being made loses the export without asking. Ask first, as for unsaved changes.
+- [x] **zip-cancel** Add a Cancel button to the ZIP export, and show its progress outside the Players tab. Edits made during an export are not in that ZIP; say so.
 - [ ] **undo-steps-editor** Adding or deleting fields and boxes and changing the background within 0.6 seconds of each other are still undone together. Make each its own step, as for players and imports.
 - [ ] **photo-field-order** With a logo field before the photo field, photos are imported into the logo. Prefer the field with id `playerPhoto`, then the first image field.
 - [ ] **list-height** On a small laptop screen the player list is taller than the window, so "+ Add New Player" is out of view. Base its height on the window.
+- [ ] **zip-bar** Show "Cancelling..." after Cancel. Keep the progress bar on the other tabs from moving the page while a box is being dragged, and from hiding behind the save warning.
 - [ ] **design-sample-fit** While drawing, long text samples do not shrink like the finished card does. A box a few pixels too low for three lines makes the text smaller without a hint. Show the fitted size, or say that the box is too low.
 - [ ] **editor-line-height** The Line Height field in the Template Editor has no limits and saves 0 when emptied. Use the same input as the drawing dialog.
 - [x] **player-search** Finding one player among 100 means scrolling. Add search and a "missing photo" filter.

@@ -226,3 +226,10 @@ Unattended, asked for by the user for the next 4 hours. Up to 6 cycles, local co
 - **Simulation:** 32/33 to 35/35 (new goals `player-search`, `photo-filter-ignores-logos` and `imports-undo-separately`, which all failed before).
 - **Review:** changes requested, then approved. Fixed: a team logo counted as a player photo. Follow-ups: `list-height`, `undo-steps-editor`, `photo-field-order`.
 - **For you to decide:** nothing.
+
+### Cycle 4, 04:07: zip-close-asks and zip-cancel
+- **Two items in one cycle:** both depend on knowing that an export is running.
+- **Operator notices:** the browser asks before the page closes or reloads during a ZIP export. A "Cancel export" button stops it. Progress and the button are also shown on the other tabs, with a note that changes made meanwhile are not in the ZIP.
+- **Simulation:** 35/37 to 37/37 (new goals `zip-close-asks` and `zip-can-be-cancelled`, which failed before).
+- **Review:** approved. Follow-up: `zip-bar`.
+- **For you to decide:** nothing.

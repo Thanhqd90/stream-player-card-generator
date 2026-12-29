@@ -7,7 +7,10 @@ import PlayerList from "../components/PlayerList";
 import CsvImporter from "../components/CsvImporter";
 import BulkPhotoImporter from "../components/BulkPhotoImporter";
 import EventImportExport from "../components/EventImportExport";
-import ExportButtons, { ZipProgress } from "../components/ExportButtons";
+import ExportButtons, {
+  describeZipProgress,
+  ZipProgress,
+} from "../components/ExportButtons";
 import FieldManager from "../components/FieldManager";
 import TemplateEditor from "../components/TemplateEditor";
 import BackgroundUploader from "../components/BackgroundUploader";
@@ -50,6 +53,15 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState<TabType>("setup");
   const [zipProgress, setZipProgress] = useState<ZipProgress | null>(null);
   const playerForm = usePlayerForm(event);
+
+  // Closing the page would silently throw away an export that is under way.
+  const isZipping = zipProgress !== null;
+  React.useEffect(() => {
+    if (!isZipping) return;
+    const askFirst = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", askFirst);
+    return () => window.removeEventListener("beforeunload", askFirst);
+  }, [isZipping]);
 
   React.useEffect(() => {
     if (event?.fonts?.length) {
@@ -186,6 +198,25 @@ export default function Home() {
             </div>
           </div>
         </nav>
+
+        {/* The export panel shows this itself while its tab is open */}
+        {zipProgress && activeTab !== "players" && (
+          <div
+            className={`sticky top-0 z-40 flex items-center justify-between gap-3 border-b px-4 py-2 text-sm sm:px-6 lg:px-8 ${themeClasses.panel}`}
+          >
+            <span>
+              {describeZipProgress(zipProgress)} Changes you make now are not in
+              this ZIP.
+            </span>
+            <button
+              type="button"
+              onClick={zipProgress.cancel}
+              className={`rounded px-3 py-1 ${themeClasses.button.secondary}`}
+            >
+              Cancel export
+            </button>
+          </div>
+        )}
 
         {/* Main Content */}
         <main className="mx-auto px-4 sm:px-6 lg:px-8 py-8">

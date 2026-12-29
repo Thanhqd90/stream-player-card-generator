@@ -863,6 +863,48 @@ async function typedTextIsKept(browser) {
   });
 }
 
+// Half a minute is long: the operator changes tabs, nearly closes the page, or
+// sees a mistake and wants to stop.
+async function zipInterrupted(browser) {
+  await mustRun("zip-can-be-cancelled", async () => {
+    const first = await open(browser);
+    const event = await stored(first);
+    await first.context().close();
+    event.exportScale = 1;
+    event.players = Array.from({ length: 40 }, (_, i) => ({ id: `p${i}`, values: { handle: `Player${i + 1}` } }));
+    const page = await open(browser, ([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(event)]);
+    await stored(page);
+    page.removeAllListeners("dialog");
+    const asked = [];
+    page.on("dialog", (d) => { asked.push(d.type()); d.dismiss().catch(() => {}); });
+    let downloads = 0;
+    page.on("download", () => downloads++);
+    const exportAll = page.getByRole("button", { name: /Export All Cards/ });
+    await exportAll.click();
+    await page.getByRole("button", { name: /Setup/ }).click();
+    const progress = page.getByText(/Exporting \d+ of 40/);
+    const visible = await progress.waitFor({ timeout: 2000 }).then(() => true, () => false);
+    await page.close({ runBeforeUnload: true });
+    for (let i = 0; i < 20 && !asked.length && !page.isClosed(); i++) await new Promise((r) => setTimeout(r, 50));
+    goal("zip-close-asks", asked.includes("beforeunload"), `asked before closing during an export: ${asked.includes("beforeunload")}`);
+    await page.getByRole("button", { name: "Cancel export" }).click({ timeout: 2000 });
+    await progress.waitFor({ state: "detached", timeout: 5000 });
+    await page.getByRole("button", { name: /Players & Export/ }).click();
+    const again = await exportAll.isEnabled();
+    await page.waitForTimeout(1000);
+    const stopped = downloads === 0;
+    // A cancelled export must not get in the way of the next one.
+    const [d] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), exportAll.click()]);
+    const files = Object.keys((await JSZip.loadAsync(await readFile(await d.path()))).files).length;
+    asked.length = 0;
+    await exportAll.waitFor();
+    await page.close({ runBeforeUnload: true });
+    for (let i = 0; i < 40 && !page.isClosed(); i++) await new Promise((r) => setTimeout(r, 50));
+    goal("zip-can-be-cancelled", visible && again && stopped && files === 40 && page.isClosed(),
+      `progress seen on another tab: ${visible}, no file after cancelling: ${stopped}, next export: ${files}/40 cards, closes freely afterwards: ${page.isClosed()}`);
+  });
+}
+
 async function zipMatchesPreview(browser, fx) {
   await mustRun("zip-matches-single-export", async () => {
     const first = await open(browser);
@@ -984,7 +1026,7 @@ try {
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
   await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
-    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), quickImports(browser), zipMatchesPreview(browser, fx)]);
+    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), quickImports(browser), zipInterrupted(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {
   broke = true;
   console.error("SIMULATION BROKE:", error);
