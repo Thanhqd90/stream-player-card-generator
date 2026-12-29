@@ -171,3 +171,9 @@ Unattended, up to 6 cycles, local commits only. Pull request 2 is open and is le
 - **Simulation:** 25/26 to 26/26 (new goal `tiny-text-listed`, which failed before).
 - **Review:** approved. Follow-up: `tiny-text-open`.
 - **For you to decide:** nothing.
+
+### Cycle 3, 23:37: box-lower-than-line
+- **Operator notices:** text in a box that is lower than its line no longer loses the bottom of its letters. It moves up and shrinks just enough. All players get the same size, whatever letters are in their name. The default card looks as before.
+- **Simulation:** 26/27 to 27/27 (new goal `low-box-shows-letters`, which failed before).
+- **Review:** approved, no follow-up worth a backlog item.
+- **For you to decide:** nothing. A template that relied on cut-off letters now shows smaller text there; a higher box brings the size back.

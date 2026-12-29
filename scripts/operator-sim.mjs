@@ -511,6 +511,45 @@ async function boxStyles(browser, fx) {
   });
 }
 
+// A box drawn lower than its text must not cut off the bottom of the letters.
+async function lowBoxes(browser) {
+  await mustRun("low-box-shows-letters", async () => {
+    const first = await open(browser);
+    const event = await stored(first);
+    await first.context().close();
+    const field = (id) => event.template.elements.find((e) => e.fieldId === id);
+    const values = { handle: "Egypt", pronouns: "gypsy", location: "Egypt", achievement1: "Top 8 Regionals", funFact: "Egypt" };
+    event.players = [{ id: "one", values }];
+    event.selectedPlayerId = "one";
+    const black = { color: "#000000", backgroundColor: "#ffffff", backgroundOpacity: 1 };
+    Object.assign(field("handle"), black, { height: 30, fontSize: 36 });
+    Object.assign(field("funFact"), black, { height: 24, fontSize: 30, padding: 0, borderWidth: 0, borderRadius: 0 });
+    const page = await open(browser, ([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(event)]);
+    await page.getByTestId("card-preview").waitFor();
+    const [d] = await Promise.all([page.waitForEvent("download", { timeout: 30000 }),
+      page.getByRole("button", { name: /Export Current Card/ }).click()]);
+    const card = await readFile(await d.path());
+    await writeFile(path.join(DIR, "low.png"), card);
+    // Letters that are cut off still have ink in the last rows of the box.
+    const inkAtEdge = async ({ x, y, width, height }) => {
+      const px = await sharp(card).extract({ left: x * 2, top: (y + height) * 2 - 2, width: width * 2, height: 2 })
+        .greyscale().raw().toBuffer();
+      return px.filter((v) => v < 128).length;
+    };
+    const [handle, story] = [await inkAtEdge(field("handle")), await inkAtEdge(field("funFact"))];
+    const sizes = await page.getByTestId("card-preview").evaluate((preview) =>
+      [...preview.querySelectorAll("div")].filter((el) => !el.children.length && el.textContent)
+        .map((el) => [el.textContent, parseFloat(getComputedStyle(el).fontSize), getComputedStyle(el).lineHeight]));
+    // The boxes of the default template are fine and keep their look.
+    const same = sizes.some(([t, s, l]) => t === "gypsy" && s === 14 && l === "21px") &&
+      sizes.some(([t, s, l]) => t === "Top 8 Regionals" && s === 16 && l === "24px");
+    const large = sizes[0][1] >= 25;
+    goal("low-box-shows-letters", handle === 0 && story === 0 && same && large,
+      `ink at the bottom edge: handle ${handle}, story ${story}, handle at ${sizes[0][1].toFixed(1)} of 36px, default boxes unchanged: ${same}`);
+    await page.context().close();
+  });
+}
+
 // One player in a hundred has a very long name or story. It must not be cut off.
 async function longTextFits(browser) {
   await mustRun("long-text-fits", async () => {
@@ -705,7 +744,7 @@ try {
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
   await Promise.all([spreadsheets(browser, fx), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
-    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), zipMatchesPreview(browser, fx)]);
+    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {
   broke = true;
   console.error("SIMULATION BROKE:", error);

@@ -1,6 +1,12 @@
 import React, { useEffect, useLayoutEffect, useRef } from "react";
 
 const MIN_FONT_SIZE = 1;
+// How far letters like "g" reach below the middle of their line, as a part of
+// the font size. The same for every text, so all players get the same size.
+const REACH_BELOW_MIDDLE = 0.57;
+// Losing this much of the lowest letters is not noticed, so it is no reason to
+// change how a card looks.
+const UNNOTICED = 0.11;
 
 // Shrinks the text until all of it is visible in the box around it. Text that
 // already fits is left exactly as the template says.
@@ -19,27 +25,39 @@ function fitText(text: HTMLElement, isLongText: boolean) {
   const boxStyle = getComputedStyle(box);
   const paddingTop = parseFloat(boxStyle.paddingTop);
   // Text is only cut off at the edge of the box, so it may run into the padding.
-  // The first line always counts as fitting: small boxes with a large padding
-  // are common, and look fine.
-  const isTooTall = text.offsetHeight > Math.max(box.clientHeight - paddingTop, lineHeight) + 1;
+  const visibleHeight = box.clientHeight - paddingTop;
+  // The space around the letters of a single line may be cut off. That is
+  // common in small boxes with a large padding, and looks fine.
+  const isLineCut =
+    visibleHeight > 0 &&
+    lineHeight / 2 + fontSize * (REACH_BELOW_MIDDLE - UNNOTICED) > visibleHeight;
+  const isTooTall = text.offsetHeight > Math.max(visibleHeight, lineHeight) + 1;
   const isTooWide = () => text.scrollWidth > text.clientWidth;
-  if (!isTooTall && !isTooWide()) return;
+  if (!isLineCut && !isTooTall && !isTooWide()) return;
 
-  const roomInPadding = box.clientHeight - paddingTop - parseFloat(boxStyle.paddingBottom);
-  const room = Math.max(roomInPadding, lineHeight);
+  const roomInPadding = visibleHeight - parseFloat(boxStyle.paddingBottom);
+  const room = isLineCut ? visibleHeight : Math.max(roomInPadding, lineHeight);
   const isOneLine = !isLongText && room < lineHeight * 2;
   if (isOneLine) {
-    // Keep the line as tall as it was, so smaller text stays centered in it.
+    // Keep the line as tall as it was, so smaller text stays centered in it,
+    // unless the line itself is too tall for the box.
     text.style.whiteSpace = "nowrap";
-    text.style.lineHeight = `${lineHeight}px`;
+    text.style.lineHeight = `${isLineCut ? visibleHeight : lineHeight}px`;
   }
+
+  const isTooLarge = (size: number) =>
+    isTooWide() ||
+    (isOneLine
+      ? isLineCut && size * REACH_BELOW_MIDDLE * 2 > visibleHeight
+      : text.offsetHeight > room);
+  if (!isTooLarge(fontSize)) return;
 
   let fits = MIN_FONT_SIZE;
   let tooLarge = fontSize;
   while (tooLarge - fits > 0.25) {
     const size = (fits + tooLarge) / 2;
     text.style.fontSize = `${size}px`;
-    if (isTooWide() || (!isOneLine && text.offsetHeight > room)) tooLarge = size;
+    if (isTooLarge(size)) tooLarge = size;
     else fits = size;
   }
   text.style.fontSize = `${fits}px`;

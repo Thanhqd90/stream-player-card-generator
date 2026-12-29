@@ -15,7 +15,7 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [x] **long-names-cut** A handle or location too wide for its box wraps to a hidden second line and is cut off in the preview and the export. The drawing screen shows only the short field label, so the operator does not notice. Shrink the text to fit, or list the affected players before export.
 - [x] **tiny-text-list** Long text now shrinks until it fits, however small that gets. Before export, list the players and fields whose text became too small to read, so the operator can shorten them. Name the field and the player.
 - [ ] **tiny-text-open** Let the operator click a player in the list of unreadable text to open that player, and tell players with the same or no handle apart, for example by row number.
-- [ ] **box-lower-than-line** A box lower than one line of its text, such as 36px text in a 30px box, still cuts off the bottom of the letters. Check the default template keeps its look.
+- [x] **box-lower-than-line** A box lower than one line of its text, such as 36px text in a 30px box, still cuts off the bottom of the letters. Check the default template keeps its look.
 - [x] **long-text-cut** Long text boxes do not grow, so with a large text size the last lines are silently cut off. Warn or shrink to fit.
 - [ ] **design-line-spacing** On a real design, the long text lines are slightly closer together than in the original. Allow setting the line spacing while drawing.
 - [ ] **design-undo-styles** In the drawing dialog, Ctrl+Z after changing a style removes the last box instead of reverting the style, and there is no redo. Make it take back the last change of any kind.
