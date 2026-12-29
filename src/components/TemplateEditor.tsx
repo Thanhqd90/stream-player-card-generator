@@ -3,6 +3,7 @@ import { CardTemplate, TemplateElement } from "../types/template";
 import { FieldDefinition, Player } from "../types/player";
 import { ImportedFont } from "../types/event";
 import { BUILTIN_FONTS, isValidFontUrl } from "../utils/fonts";
+import { isTypingTarget } from "../utils/isTypingTarget";
 import { themeClasses } from "../utils/themeClasses";
 import { CardElementContent, getElementBoxStyle } from "../utils/renderCardElement";
 import { compressImageDataUrl } from "../utils/imageCompression";
@@ -13,7 +14,8 @@ interface TemplateEditorProps {
   fields: FieldDefinition[];
   fonts: ImportedFont[];
   players: Player[];
-  onTemplateChange: (template: CardTemplate) => void;
+  /** `isOwnUndoStep` for a single click, unlike dragging or typing. */
+  onTemplateChange: (template: CardTemplate, isOwnUndoStep?: boolean) => void;
   onFontsChange: (fonts: ImportedFont[]) => void;
 }
 
@@ -166,7 +168,7 @@ const TemplateEditor: React.FC<TemplateEditorProps> = ({
     onTemplateChange({
       ...template,
       elements: [...template.elements, newElement],
-    });
+    }, true);
     setSelectedElementId(newElement.id);
   };
 
@@ -186,7 +188,7 @@ const TemplateEditor: React.FC<TemplateEditorProps> = ({
     onTemplateChange({
       ...template,
       elements: template.elements.filter((el) => el.id !== elementId),
-    });
+    }, true);
     if (selectedElementId === elementId) {
       setSelectedElementId(null);
     }
@@ -204,7 +206,7 @@ const TemplateEditor: React.FC<TemplateEditorProps> = ({
     onTemplateChange({
       ...template,
       elements: [...template.elements, duplicate],
-    });
+    }, true);
     setSelectedElementId(duplicate.id);
   }, [selectedElement, template, onTemplateChange]);
 
@@ -392,6 +394,10 @@ const TemplateEditor: React.FC<TemplateEditorProps> = ({
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!selectedElementId) return;
+      // A list also uses the arrow keys itself.
+      if (isTypingTarget(e.target) || e.target instanceof HTMLSelectElement) {
+        return;
+      }
       const element = template.elements.find(
         (el) => el.id === selectedElementId,
       );
@@ -506,7 +512,7 @@ const TemplateEditor: React.FC<TemplateEditorProps> = ({
       onTemplateChange({
         ...template,
         elements: [...template.elements, newElement],
-      });
+      }, true);
       setSelectedElementId(newElement.id);
     };
     reader.readAsDataURL(file);
@@ -544,7 +550,7 @@ const TemplateEditor: React.FC<TemplateEditorProps> = ({
     onTemplateChange({
       ...template,
       elements: [...template.elements, newElement],
-    });
+    }, true);
     setSelectedElementId(newElement.id);
   };
 

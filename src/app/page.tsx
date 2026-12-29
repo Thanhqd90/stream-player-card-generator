@@ -19,6 +19,7 @@ import DesignSetup from "../components/DesignSetup";
 import ThemeToggle from "../components/ThemeToggle";
 import { ThemeProvider } from "../contexts/ThemeContext";
 import { themeClasses } from "../utils/themeClasses";
+import { CardTemplate } from "../types/template";
 import { useEventManager } from "../hooks/useEventManager";
 import { usePlayerForm } from "../hooks/usePlayerForm";
 import { ensureImportedFontsLoaded } from "../utils/fonts";
@@ -102,27 +103,30 @@ export default function Home() {
   };
 
   const handleFieldsChange = (fields: any) => {
-    updateEvent({ fields });
+    updateEventInOneStep({ fields });
   };
 
-  const handleTemplateChange = (template: any) => {
-    updateEvent({ template });
+  const handleTemplateChange = (
+    template: CardTemplate,
+    isOwnUndoStep?: boolean,
+  ) => {
+    updateEvent({ template }, isOwnUndoStep);
   };
 
   const handleBackgroundChange = (backgroundImage: string | undefined) => {
-    updateEvent({
+    updateEventInOneStep({
       template: { ...event.template, backgroundImage },
     });
   };
 
   const handleBackgroundColorChange = (backgroundColor: string | undefined) => {
-    updateEvent({
+    updateEventInOneStep({
       template: { ...event.template, backgroundColor },
     });
   };
 
   const handleMatchCanvasSize = (width: number, height: number) => {
-    updateEvent({
+    updateEventInOneStep({
       template: resizeTemplateCanvas(event.template, width, height),
     });
   };
@@ -265,7 +269,7 @@ export default function Home() {
               fonts={event.fonts}
               players={event.players}
               onTemplateChange={handleTemplateChange}
-              onFontsChange={(fonts) => updateEvent({ fonts })}
+              onFontsChange={(fonts) => updateEventInOneStep({ fonts })}
             />
           )}
 

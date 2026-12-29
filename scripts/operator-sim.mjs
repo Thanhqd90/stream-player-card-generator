@@ -779,6 +779,54 @@ async function openTinyText(browser) {
   });
 }
 
+// Fine-tuning in the Template Editor: typing a number must only change that
+// number, and quick clicks are undone one by one.
+async function fineTuning(browser) {
+  await mustRun("editor-typing-is-safe", async () => {
+    const page = await open(browser);
+    await page.getByRole("button", { name: /Template Editor/ }).click();
+    const elements = async () => (await stored(page)).template.elements;
+    const count = (await elements()).length;
+    await page.getByRole("button", { name: "Rectangle" }).click();
+    const input = page.locator("label").filter({ hasText: /^X$/ }).locator("xpath=following-sibling::input");
+    await input.fill("205");
+    await input.press("End");
+    await input.press("Backspace");
+    const typed = (await elements()).at(-1);
+    const kept = (await elements()).length === count + 1 && typed.x === 20;
+    // Arrow keys belong to the field too: up adds one to the number.
+    const y = typed.y;
+    if (kept) await input.press("ArrowUp");
+    const arrow = (await elements()).at(-1);
+    const arrows = arrow.x === 21 && arrow.y === y;
+    // Outside a field, Delete still removes the selected box.
+    if (kept) await input.blur();
+    await page.keyboard.press("Delete");
+    const deleted = (await elements()).length === count;
+    goal("editor-typing-is-safe", kept && arrows && deleted,
+      `Backspace in a field keeps the box: ${kept}, arrow keys change the number only: ${arrows}, Delete outside a field removes the box: ${deleted}`);
+    // Clicks as fast as they can follow each other.
+    const clickTwice = (first, second) => page.evaluate(async (names) => {
+      for (const name of names) {
+        [...document.querySelectorAll("button")].filter((b) => b.textContent.includes(name) && !b.disabled).at(0).click();
+        await new Promise((r) => setTimeout(r, 30));
+      }
+    }, [first, second]);
+    const undo = page.getByRole("button", { name: /Undo/ });
+    await clickTwice("Rectangle", "Ellipse");
+    await undo.click();
+    const shapes = (await elements()).length - count;
+    await page.getByRole("button", { name: /Setup/ }).click();
+    const fields = (await stored(page)).fields.length;
+    await clickTwice("Delete", "Delete");
+    await undo.click();
+    const removed = fields - (await stored(page)).fields.length;
+    goal("editor-undoes-one-click", shapes === 1 && removed === 1,
+      `after 2 quick clicks and one undo: ${shapes} of 2 shapes left, ${removed} of 2 fields still deleted`);
+    await page.context().close();
+  });
+}
+
 // Two quick actions are two steps, or one undo takes back too much. A logo is
 // not a photo, so a player who only has a logo still counts as missing one.
 async function quickImports(browser) {
@@ -1026,7 +1074,7 @@ try {
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
   await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
-    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), quickImports(browser), zipInterrupted(browser), zipMatchesPreview(browser, fx)]);
+    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), quickImports(browser), fineTuning(browser), zipInterrupted(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {
   broke = true;
   console.error("SIMULATION BROKE:", error);

@@ -7,6 +7,7 @@ import {
   hasUnsavedChanges,
 } from "../utils/storage";
 import { createDefaultEvent } from "../utils/defaultEvent";
+import { isTypingTarget } from "../utils/isTypingTarget";
 
 // Rapid-fire changes (e.g. every pixel of a drag, every keystroke) are
 // coalesced into a single undo step if they land within this window.
@@ -121,11 +122,7 @@ export function useEventManager() {
   // user is typing in a text input/textarea so native field-level undo wins.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
-      const tag = target?.tagName;
-      const isEditableTarget =
-        tag === "INPUT" || tag === "TEXTAREA" || !!target?.isContentEditable;
-      if (isEditableTarget) return;
+      if (isTypingTarget(e.target)) return;
 
       const key = e.key.toLowerCase();
       const isUndo = (e.ctrlKey || e.metaKey) && !e.shiftKey && key === "z";

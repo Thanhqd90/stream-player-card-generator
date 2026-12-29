@@ -233,3 +233,10 @@ Unattended, asked for by the user for the next 4 hours. Up to 6 cycles, local co
 - **Simulation:** 35/37 to 37/37 (new goals `zip-close-asks` and `zip-can-be-cancelled`, which failed before).
 - **Review:** approved. Follow-up: `zip-bar`.
 - **For you to decide:** nothing.
+
+### Cycle 5, 04:55: undo-steps-editor, and a bug found on the way
+- **Bug found while reading the code:** with a box selected in the Template Editor, Backspace in one of its fields deleted the whole box, and the arrow keys moved it. Fixed first, because it could cost the operator work without being noticed.
+- **Operator notices:** typing in the editor's fields only changes that field. Adding, copying or deleting fields and boxes, and changing the background, are undone one at a time.
+- **Simulation:** 37/39 to 39/39 (new goals `editor-typing-is-safe` and `editor-undoes-one-click`, which failed on the old code). Lint errors 13 to 12, baseline lowered.
+- **Review:** approved. Follow-ups: `locked-box-keys`, `undo-steps-rest`.
+- **For you to decide:** nothing.
