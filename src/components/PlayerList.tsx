@@ -1,9 +1,11 @@
-import React from "react";
-import { Player } from "../types/player";
+import React, { useState } from "react";
+import { FieldDefinition, Player } from "../types/player";
+import { findPhotoField } from "../utils/photoField";
 import { themeClasses } from "../utils/themeClasses";
 
 interface PlayerListProps {
   players: Player[];
+  fields: FieldDefinition[];
   selectedPlayerId: string | null;
   onSelectPlayer: (player: Player) => void;
   onDeletePlayer: (playerId: string) => void;
@@ -13,12 +15,16 @@ interface PlayerListProps {
 
 const PlayerList: React.FC<PlayerListProps> = ({
   players,
+  fields,
   selectedPlayerId,
   onSelectPlayer,
   onDeletePlayer,
   onDuplicatePlayer,
   onRemoveAllPlayers,
 }) => {
+  const [search, setSearch] = useState("");
+  const [onlyWithoutPhoto, setOnlyWithoutPhoto] = useState(false);
+
   if (players.length === 0) {
     return (
       <div className={`${themeClasses.panel} rounded-lg shadow-md p-6`}>
@@ -32,8 +38,29 @@ const PlayerList: React.FC<PlayerListProps> = ({
     );
   }
 
+  const photoFieldId = findPhotoField(fields)?.id;
+  const textFields = fields.filter(({ type }) => type !== "image");
+  const hasPhoto = (player: Player) =>
+    !!photoFieldId && !!player.values[photoFieldId];
+  const withoutPhotoCount = players.filter((p) => !hasPhoto(p)).length;
+
+  const term = search.trim().toLowerCase();
+  const isFiltered = term !== "" || onlyWithoutPhoto;
+  const shown = players
+    .map((player, index) => ({ player, number: index + 1 }))
+    .filter(
+      ({ player }) =>
+        !(onlyWithoutPhoto && hasPhoto(player)) &&
+        (!term ||
+          textFields.some(({ id }) =>
+            player.values[id]?.toLowerCase().includes(term),
+          )),
+    );
+
   return (
-    <div className={`${themeClasses.panel} rounded-lg shadow-md p-6`}>
+    <div
+      className={`${themeClasses.panel} rounded-lg shadow-md p-4 flex flex-col min-h-0`}
+    >
       <div className="flex justify-between items-center mb-4">
         <h3 className="text-lg font-semibold text-slate-950 dark:text-slate-100">
           Players ({players.length})
@@ -55,8 +82,49 @@ const PlayerList: React.FC<PlayerListProps> = ({
         </button>
       </div>
 
-      <div className="space-y-2 max-h-96 overflow-y-auto">
-        {players.map((player) => (
+      <div className={`mb-3 space-y-2 text-sm ${themeClasses.label}`}>
+        <input
+          type="search"
+          aria-label="Search players"
+          placeholder="Search handle, location..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className={`w-full rounded px-3 py-2 ${themeClasses.input}`}
+        />
+        {photoFieldId && (
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={onlyWithoutPhoto}
+              onChange={(e) => setOnlyWithoutPhoto(e.target.checked)}
+            />
+            Without a photo ({withoutPhotoCount})
+          </label>
+        )}
+        {isFiltered && shown.length > 0 && (
+          <p role="status" className={themeClasses.muted}>
+            Showing {shown.length} of {players.length}
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-2 min-h-32 max-h-96 lg:max-h-none overflow-y-auto">
+        {shown.length === 0 && (
+          <div className={`py-6 text-center text-sm ${themeClasses.muted}`}>
+            <p>No players match.</p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("");
+                setOnlyWithoutPhoto(false);
+              }}
+              className="mt-1 text-blue-600 hover:underline dark:text-blue-400"
+            >
+              Show all players
+            </button>
+          </div>
+        )}
+        {shown.map(({ player, number }) => (
           <div
             key={player.id}
             className={`p-3 rounded-lg border cursor-pointer transition-colors ${
@@ -69,7 +137,10 @@ const PlayerList: React.FC<PlayerListProps> = ({
             <div className="flex justify-between items-start">
               <div className="flex-1">
                 <div className="font-medium text-slate-950 dark:text-slate-100">
-                  {player.values.handle || "Unnamed Player"}
+                  <span className={`font-normal ${themeClasses.muted}`}>
+                    {number}.
+                  </span>{" "}
+                  <span>{player.values.handle || "Unnamed Player"}</span>
                 </div>
                 <div className={`text-sm ${themeClasses.muted}`}>
                   Seed #{player.values.seed || "?"}
@@ -79,7 +150,7 @@ const PlayerList: React.FC<PlayerListProps> = ({
                     {player.values.location}
                   </div>
                 )}
-                {player.values.playerPhoto && (
+                {hasPhoto(player) && (
                   <div
                     className={`text-xs mt-1 text-green-600 dark:text-green-400 font-medium`}
                   >

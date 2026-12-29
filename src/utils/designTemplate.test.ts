@@ -136,3 +136,17 @@ test("large text at the edge of the card is not cut off, and the preview agrees"
     expect(saved).toMatchObject({ y: y === 0 ? 0 : 1280, height: 120, lineHeight: 1.2 });
   }
 });
+
+test("line spacing is used for long text, and three lines still fit", () => {
+  const [usual, wide, extreme, short] = applyDesign(fields, template, design, [
+    box({ fieldId: "funFact", height: 150 }),
+    box({ fieldId: "funFact", height: 150, lineSpacing: 2 }),
+    box({ fieldId: "funFact", lineSpacing: 99 }),
+    box({ fieldId: "handle", lineSpacing: 2 }),
+  ]).template.elements;
+  expect(usual).toMatchObject({ lineHeight: 1.3, fontSize: 33 });
+  expect(wide.lineHeight).toBe(2);
+  expect(wide.fontSize! * 2 * 3).toBeLessThanOrEqual(150);
+  expect(extreme.lineHeight).toBe(3);
+  expect(short.lineHeight).toBeCloseTo(100 / 60);
+});

@@ -2,6 +2,7 @@ import React, { useState, useRef } from "react";
 import { Player, FieldDefinition } from "../types/player";
 import { themeClasses } from "../utils/themeClasses";
 import { compressImageDataUrl } from "../utils/imageCompression";
+import { findPhotoField } from "../utils/photoField";
 import { loadPhotosForPlayers, SkippedPhoto } from "../utils/photoMatch";
 
 interface BulkPhotoImporterProps {
@@ -31,7 +32,7 @@ const BulkPhotoImporter: React.FC<BulkPhotoImporterProps> = ({
   const [skippedFiles, setSkippedFiles] = useState<SkippedPhoto[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const photoFieldId = fields.find((f) => f.type === "image")?.id;
+  const photoFieldId = findPhotoField(fields)?.id;
 
   const handleFilesSelect = async (
     event: React.ChangeEvent<HTMLInputElement>,

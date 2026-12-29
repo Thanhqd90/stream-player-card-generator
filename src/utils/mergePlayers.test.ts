@@ -19,7 +19,7 @@ test("players with the same handle are updated and keep their photo", () => {
     player("2", { handle: "Bee", location: "Boston" }),
     player("b", { handle: "Cat", location: "" }),
   ]);
-  expect(result).toMatchObject({ updated: 1, added: 1, ambiguous: [] });
+  expect(result).toMatchObject({ updated: 1, ambiguous: [] });
   expect(result.notInImport.map(({ id }) => id)).toEqual(["2"]);
 });
 
@@ -43,7 +43,12 @@ test("players who share a handle are left alone and reported", () => {
     player("c", { handle: "Solo", seed: "7" }),
   ]);
   expect(result.players).toEqual(existing);
-  expect(result).toMatchObject({ updated: 0, added: 0, ambiguous: ["Twin", "Solo"] });
+  expect(result).toMatchObject({
+    updated: 0,
+    added: [],
+    ambiguous: ["Twin", "Solo"],
+    ambiguousCount: 3,
+  });
   expect(result.notInImport).toEqual([]);
 });
 
@@ -55,7 +60,35 @@ test("players without a handle, and new players who share one, are added", () =>
   ];
   expect(mergePlayers([player("1", { handle: "" })], imported)).toMatchObject({
     updated: 0,
-    added: 3,
+    added: imported,
     ambiguous: [],
   });
+});
+
+test("a player whose handle was corrected can be linked and keeps the photo", () => {
+  const existing = [
+    player("1", { handle: "Acee", playerPhoto: "data:x" }),
+    player("2", { handle: "Bee" }),
+  ];
+  const imported = [player("a", { handle: "Ace" }), player("b", { handle: "Bee" })];
+  const result = mergePlayers(existing, imported, { ace: "1" });
+  expect(result.players).toEqual([
+    player("1", { handle: "Ace", playerPhoto: "data:x" }),
+    player("2", { handle: "Bee" }),
+  ]);
+  expect(result).toMatchObject({ updated: 2, added: [], notInImport: [] });
+});
+
+test("links that make no sense are ignored, so nobody is lost", () => {
+  const existing = [player("1", { handle: "Old" }), player("2", { handle: "Bee" })];
+  const imported = ["Bee", "New", "Newer", "Twin", "Twin"].map((handle, i) =>
+    player(`i${i}`, { handle }),
+  );
+  // Bee is in the file, two new players claim Old, Twin is not unique.
+  const links = { new: "1", newer: "1", twin: "1" };
+  const result = mergePlayers(existing, imported, links);
+  expect(result.players.map((p) => p.values.handle)).toEqual([
+    "New", "Bee", "Newer", "Twin", "Twin",
+  ]);
+  expect(mergePlayers(existing, imported, { new: "2" }).added).toHaveLength(4);
 });

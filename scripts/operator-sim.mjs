@@ -228,6 +228,94 @@ async function correctedSpreadsheet(browser, fx) {
   });
 }
 
+// A typo in a handle is corrected in the spreadsheet: still the same player.
+async function correctedHandle(browser, fx) {
+  await mustRun("csv-links-corrected-handle", async () => {
+    const page = await open(browser);
+    const send = (...rows) => page.setInputFiles("#csv-file", { name: "players.csv", mimeType: "text/csv",
+      buffer: Buffer.from(toCsv([["Handle", "Location"], ...rows])) });
+    await send(["Ace", "Boston"], ["Player7", "Austin"], ["Gone", "Paris"]);
+    await page.getByText(/imported 3 players/).waitFor();
+    await page.setInputFiles("#bulk-photo-files", [fx.photos[6]]);
+    await page.getByText(/Matched and updated/).waitFor({ timeout: 30000 });
+    const before = (await stored(page)).players;
+    await send(["Ace", "Boston"], ["PlayerSeven", "Dallas"], ["Dee", "Rome"]);
+    // Before anything changes: who is new, and who is missing.
+    const link = page.getByLabel("PlayerSeven", { exact: false });
+    await link.waitFor({ timeout: 3000 });
+    const missing = await page.getByText(/^Not in the file.*Player7, Gone/).count();
+    await link.selectOption({ label: "Player7, corrected" });
+    await page.getByRole("button", { name: /^Update 2 players and add 1/ }).click();
+    const after = (await stored(page)).players;
+    const seven = after.find((p) => p.id === before[1].id);
+    const linked = after.length === 4 && seven?.values.handle === "PlayerSeven" &&
+      seven.values.location === "Dallas" && !!seven.values.playerPhoto;
+    // Nothing can be updated when all handles are shared: say so, change nothing.
+    await send(["Ace", "Oslo"], ["Ace", "Bergen"]);
+    const button = page.getByRole("button", { name: /^Update 0 players/ });
+    await button.waitFor({ timeout: 3000 });
+    const blocked = await button.isDisabled();
+    const told = await page.getByText(/2 rows will be left out.*Ace/).count();
+    goal("csv-links-corrected-handle", missing && linked && blocked && told,
+      `missing players named first: ${!!missing}, corrected handle keeps the player and photo: ${linked}, shared handles explained: ${!!told}, empty update blocked: ${blocked}`);
+    await page.context().close();
+  });
+}
+
+// "Which one is Player57, and who still has no photo?"
+async function findPlayers(page) {
+  const rows = page.locator("div.cursor-pointer");
+  const search = page.getByLabel("Search players");
+  if (!(await search.count())) return goal("player-search", false, "no search, only scrolling through 100 players");
+  await search.fill("player57");
+  const byHandle = await rows.allInnerTexts();
+  await search.fill("seattle");
+  const byLocation = await rows.count();
+  await search.fill("nobody has this");
+  const none = await page.getByText(/No players match/).count();
+  await search.fill("");
+  // Take one photo away: that player is the only one missing it.
+  await rows.filter({ hasText: "Player42" }).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await page.getByRole("button", { name: "Update Player" }).click();
+  await page.getByLabel(/Without a photo/).check();
+  const missing = await rows.allInnerTexts();
+  await page.getByLabel(/Without a photo/).uncheck();
+  const all = await rows.count();
+  // The undo is needed by the photo check that follows.
+  await page.getByRole("button", { name: /Undo/ }).click();
+  const numbered = byHandle[0]?.startsWith("57.") && missing[0]?.startsWith("42.");
+  goal("player-search", byHandle.length === 1 && byLocation === 80 && none && missing.length === 1 &&
+    missing[0].includes("Player42") && numbered && all === COUNT,
+    `"player57": ${byHandle.length}, "seattle": ${byLocation}/80, without a photo: ${missing.length}, rows numbered: ${!!numbered}, all back: ${all}`);
+}
+
+// A 1366x768 laptop, less the browser's own bars.
+async function smallLaptop(browser, fx) {
+  await mustRun("player-list-fits-laptop", async () => {
+    const page = await open(browser);
+    await importCsv(page, fx.file("labels.csv"));
+    const check = async (width, height, scroll) => {
+      await page.setViewportSize({ width, height });
+      await page.evaluate((y) => window.scrollTo(0, y), scroll);
+      await page.waitForTimeout(100);
+      return page.evaluate(() => {
+        const inView = (el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; };
+        const add = [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Add New Player"));
+        const list = document.querySelector("div.cursor-pointer").parentElement.getBoundingClientRect();
+        const rows = [...document.querySelectorAll("div.cursor-pointer")].filter((el) => {
+          const r = el.getBoundingClientRect(); return inView(el) && r.top >= list.top - 1 && r.bottom <= list.bottom + 1; }).length;
+        return { add: inView(add), search: inView(document.querySelector('[aria-label="Search players"]')), rows };
+      });
+    };
+    const views = { laptop: await check(1366, 650, 0), "laptop scrolled": await check(1366, 650, 300), desktop: await check(1920, 950, 0) };
+    const good = Object.values(views).every((v) => v.add && v.search && v.rows >= 2) && views.desktop.rows > views.laptop.rows;
+    goal("player-list-fits-laptop", good, Object.entries(views).map(([name, v]) =>
+      `${name}: search ${v.search}, add button ${v.add}, ${v.rows} whole rows`).join("; "));
+    await page.context().close();
+  });
+}
+
 async function photosSurviveReload(browser, fx) {
   await mustRun("photos-survive-reload", async () => {
     const page = await open(browser);
@@ -238,6 +326,7 @@ async function photosSurviveReload(browser, fx) {
     const seconds = ((Date.now() - started) / 1000).toFixed(1);
     const shown = await page.getByText("✓ Photo added").count();
     goal("photos-match-filenames", shown === COUNT, `${shown}/${COUNT} matched in ${seconds}s`);
+    await mustRun("player-search", () => findPlayers(page));
     await stored(page);
     await page.reload();
     await page.getByRole("button", { name: /Players & Export/ }).click();
@@ -476,8 +565,26 @@ async function textSizes(browser, fx) {
     await second.fill("");
     await second.blur();
     const reset = await second.inputValue();
+    // Long text also needs the line spacing of the design, shown on several lines.
+    await draw(0.8, 0.95);
+    await page.getByLabel("Field for box 3").selectOption({ label: "Fun Fact" });
+    let spacing = "no setting";
+    const spacingInput = page.getByLabel("Line spacing of box 3");
+    if (await spacingInput.count()) {
+      const lineHeight = () => canvas.getByText("Fun Fact").evaluate((el) =>
+        (parseFloat(getComputedStyle(el).lineHeight) / parseFloat(getComputedStyle(el).fontSize)).toFixed(2));
+      const usual = await lineHeight();
+      await page.getByLabel("Text size of box 3").fill("40");
+      await spacingInput.fill("1.5");
+      const lines = (await canvas.getByText("Fun Fact").innerText()).split("\n").length;
+      const onlyLongText = !(await page.getByLabel("Line spacing of box 1").count());
+      spacing = `${usual} to ${await lineHeight()}, ${lines} lines shown, only for long text: ${onlyLongText}`;
+    }
     await page.getByRole("button", { name: "Create template" }).click();
     await canvas.waitFor({ state: "detached" });
+    const story = (await stored(page)).template.elements[2];
+    goal("design-line-spacing", spacing === "1.30 to 1.50, 3 lines shown, only for long text: true" &&
+      story?.lineHeight === 1.5 && story.fontSize === 40, `${spacing}, saved ${story?.lineHeight}`);
     const [handle, location] = (await stored(page)).template.elements;
     // The design is 2000px tall, so the middle of the first box is at 1050.
     const centered = Math.abs(handle.y + handle.height / 2 - 1050) <= 4;
@@ -698,6 +805,88 @@ async function openTinyText(browser) {
   });
 }
 
+// Fine-tuning in the Template Editor: typing a number must only change that
+// number, and quick clicks are undone one by one.
+async function fineTuning(browser) {
+  await mustRun("editor-typing-is-safe", async () => {
+    const page = await open(browser);
+    await page.getByRole("button", { name: /Template Editor/ }).click();
+    const elements = async () => (await stored(page)).template.elements;
+    const count = (await elements()).length;
+    await page.getByRole("button", { name: "Rectangle" }).click();
+    const input = page.locator("label").filter({ hasText: /^X$/ }).locator("xpath=following-sibling::input");
+    await input.fill("205");
+    await input.press("End");
+    await input.press("Backspace");
+    const typed = (await elements()).at(-1);
+    const kept = (await elements()).length === count + 1 && typed.x === 20;
+    // Arrow keys belong to the field too: up adds one to the number.
+    const y = typed.y;
+    if (kept) await input.press("ArrowUp");
+    const arrow = (await elements()).at(-1);
+    const arrows = arrow.x === 21 && arrow.y === y;
+    // Outside a field, Delete still removes the selected box.
+    if (kept) await input.blur();
+    await page.keyboard.press("Delete");
+    const deleted = (await elements()).length === count;
+    goal("editor-typing-is-safe", kept && arrows && deleted,
+      `Backspace in a field keeps the box: ${kept}, arrow keys change the number only: ${arrows}, Delete outside a field removes the box: ${deleted}`);
+    // Clicks as fast as they can follow each other.
+    const clickTwice = (first, second) => page.evaluate(async (names) => {
+      for (const name of names) {
+        [...document.querySelectorAll("button")].filter((b) => b.textContent.includes(name) && !b.disabled).at(0).click();
+        await new Promise((r) => setTimeout(r, 30));
+      }
+    }, [first, second]);
+    const undo = page.getByRole("button", { name: /Undo/ });
+    await clickTwice("Rectangle", "Ellipse");
+    await undo.click();
+    const shapes = (await elements()).length - count;
+    await page.getByRole("button", { name: /Setup/ }).click();
+    const fields = (await stored(page)).fields.length;
+    await clickTwice("Delete", "Delete");
+    await undo.click();
+    const removed = fields - (await stored(page)).fields.length;
+    goal("editor-undoes-one-click", shapes === 1 && removed === 1,
+      `after 2 quick clicks and one undo: ${shapes} of 2 shapes left, ${removed} of 2 fields still deleted`);
+    await page.context().close();
+  });
+}
+
+// Two quick actions are two steps, or one undo takes back too much. A logo is
+// not a photo, so a player who only has a logo still counts as missing one.
+async function quickImports(browser) {
+  await mustRun("imports-undo-separately", async () => {
+    const first = await open(browser);
+    const event = await stored(first);
+    await first.context().close();
+    const logo = `data:image/png;base64,${(await sharp({ create: { width: 9, height: 9, channels: 3, background: "red" } }).png().toBuffer()).toString("base64")}`;
+    event.fields.push({ id: "team_logo", label: "Team Logo", type: "image" });
+    event.players = [
+      { id: "1", values: { handle: "Ace", team_logo: logo } }, { id: "2", values: { handle: "Bee", playerPhoto: logo } }];
+    const page = await open(browser, ([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(event)]);
+    const missing = await page.getByLabel(/Without a photo/).locator("xpath=..").innerText();
+    goal("photo-filter-ignores-logos", missing.includes("(1)"), `one of two players has a photo, the other a logo: "${missing.trim()}"`);
+    // Both files in one go, as fast as the app can take them.
+    await page.evaluate(async () => {
+      const send = (text) => {
+        const input = document.querySelector("#csv-file");
+        const files = new DataTransfer();
+        files.items.add(new File([text], "players.csv", { type: "text/csv" }));
+        input.files = files.files;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      const until = async (n) => { while (!document.body.innerText.includes(`Players (${n})`)) await new Promise((r) => setTimeout(r, 5)); };
+      send("Handle\nCat"); await until(3);
+      send("Handle\nDee"); await until(4);
+    });
+    await page.getByRole("button", { name: /Undo/ }).click();
+    const left = (await stored(page)).players.length;
+    goal("imports-undo-separately", left === 3, `2 players, then 2 quick imports of 1, then one undo: ${left} players, expected 3`);
+    await page.context().close();
+  });
+}
+
 // The operator is interrupted while typing and clicks something else.
 async function typedTextIsKept(browser) {
   await mustRun("typed-text-is-kept", async () => {
@@ -745,6 +934,48 @@ async function typedTextIsKept(browser) {
     const failed = Object.keys(steps).filter((k) => !steps[k]);
     goal("typed-text-is-kept", !failed.length, `failed: ${failed.join(", ") || "nothing"}, players: ${players}`);
     await page.context().close();
+  });
+}
+
+// Half a minute is long: the operator changes tabs, nearly closes the page, or
+// sees a mistake and wants to stop.
+async function zipInterrupted(browser) {
+  await mustRun("zip-can-be-cancelled", async () => {
+    const first = await open(browser);
+    const event = await stored(first);
+    await first.context().close();
+    event.exportScale = 1;
+    event.players = Array.from({ length: 40 }, (_, i) => ({ id: `p${i}`, values: { handle: `Player${i + 1}` } }));
+    const page = await open(browser, ([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(event)]);
+    await stored(page);
+    page.removeAllListeners("dialog");
+    const asked = [];
+    page.on("dialog", (d) => { asked.push(d.type()); d.dismiss().catch(() => {}); });
+    let downloads = 0;
+    page.on("download", () => downloads++);
+    const exportAll = page.getByRole("button", { name: /Export All Cards/ });
+    await exportAll.click();
+    await page.getByRole("button", { name: /Setup/ }).click();
+    const progress = page.getByText(/Exporting \d+ of 40/);
+    const visible = await progress.waitFor({ timeout: 2000 }).then(() => true, () => false);
+    await page.close({ runBeforeUnload: true });
+    for (let i = 0; i < 20 && !asked.length && !page.isClosed(); i++) await new Promise((r) => setTimeout(r, 50));
+    goal("zip-close-asks", asked.includes("beforeunload"), `asked before closing during an export: ${asked.includes("beforeunload")}`);
+    await page.getByRole("button", { name: "Cancel export" }).click({ timeout: 2000 });
+    await progress.waitFor({ state: "detached", timeout: 5000 });
+    await page.getByRole("button", { name: /Players & Export/ }).click();
+    const again = await exportAll.isEnabled();
+    await page.waitForTimeout(1000);
+    const stopped = downloads === 0;
+    // A cancelled export must not get in the way of the next one.
+    const [d] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), exportAll.click()]);
+    const files = Object.keys((await JSZip.loadAsync(await readFile(await d.path()))).files).length;
+    asked.length = 0;
+    await exportAll.waitFor();
+    await page.close({ runBeforeUnload: true });
+    for (let i = 0; i < 40 && !page.isClosed(); i++) await new Promise((r) => setTimeout(r, 50));
+    goal("zip-can-be-cancelled", visible && again && stopped && files === 40 && page.isClosed(),
+      `progress seen on another tab: ${visible}, no file after cancelling: ${stopped}, next export: ${files}/40 cards, closes freely afterwards: ${page.isClosed()}`);
   });
 }
 
@@ -867,9 +1098,9 @@ try {
   if (!up) throw new Error("server did not start");
   stamp("server ready");
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
-  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), photosSurviveReload(browser, fx),
+  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
-    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), zipMatchesPreview(browser, fx)]);
+    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), quickImports(browser), fineTuning(browser), zipInterrupted(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {
   broke = true;
   console.error("SIMULATION BROKE:", error);

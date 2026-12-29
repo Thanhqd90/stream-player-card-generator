@@ -7,7 +7,10 @@ import PlayerList from "../components/PlayerList";
 import CsvImporter from "../components/CsvImporter";
 import BulkPhotoImporter from "../components/BulkPhotoImporter";
 import EventImportExport from "../components/EventImportExport";
-import ExportButtons, { ZipProgress } from "../components/ExportButtons";
+import ExportButtons, {
+  describeZipProgress,
+  ZipProgress,
+} from "../components/ExportButtons";
 import FieldManager from "../components/FieldManager";
 import TemplateEditor from "../components/TemplateEditor";
 import BackgroundUploader from "../components/BackgroundUploader";
@@ -16,6 +19,7 @@ import DesignSetup from "../components/DesignSetup";
 import ThemeToggle from "../components/ThemeToggle";
 import { ThemeProvider } from "../contexts/ThemeContext";
 import { themeClasses } from "../utils/themeClasses";
+import { CardTemplate } from "../types/template";
 import { useEventManager } from "../hooks/useEventManager";
 import { usePlayerForm } from "../hooks/usePlayerForm";
 import { ensureImportedFontsLoaded } from "../utils/fonts";
@@ -40,6 +44,7 @@ export default function Home() {
     updateEventName,
     resetEvent,
     updateEvent,
+    updateEventInOneStep,
     undo,
     redo,
     canUndo,
@@ -49,6 +54,15 @@ export default function Home() {
   const [activeTab, setActiveTab] = useState<TabType>("setup");
   const [zipProgress, setZipProgress] = useState<ZipProgress | null>(null);
   const playerForm = usePlayerForm(event);
+
+  // Closing the page would silently throw away an export that is under way.
+  const isZipping = zipProgress !== null;
+  React.useEffect(() => {
+    if (!isZipping) return;
+    const askFirst = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", askFirst);
+    return () => window.removeEventListener("beforeunload", askFirst);
+  }, [isZipping]);
 
   React.useEffect(() => {
     if (event?.fonts?.length) {
@@ -89,27 +103,30 @@ export default function Home() {
   };
 
   const handleFieldsChange = (fields: any) => {
-    updateEvent({ fields });
+    updateEventInOneStep({ fields });
   };
 
-  const handleTemplateChange = (template: any) => {
-    updateEvent({ template });
+  const handleTemplateChange = (
+    template: CardTemplate,
+    isOwnUndoStep?: boolean,
+  ) => {
+    updateEvent({ template }, isOwnUndoStep);
   };
 
   const handleBackgroundChange = (backgroundImage: string | undefined) => {
-    updateEvent({
+    updateEventInOneStep({
       template: { ...event.template, backgroundImage },
     });
   };
 
   const handleBackgroundColorChange = (backgroundColor: string | undefined) => {
-    updateEvent({
+    updateEventInOneStep({
       template: { ...event.template, backgroundColor },
     });
   };
 
   const handleMatchCanvasSize = (width: number, height: number) => {
-    updateEvent({
+    updateEventInOneStep({
       template: resizeTemplateCanvas(event.template, width, height),
     });
   };
@@ -186,6 +203,25 @@ export default function Home() {
           </div>
         </nav>
 
+        {/* The export panel shows this itself while its tab is open */}
+        {zipProgress && activeTab !== "players" && (
+          <div
+            className={`sticky top-0 z-40 flex items-center justify-between gap-3 border-b px-4 py-2 text-sm sm:px-6 lg:px-8 ${themeClasses.panel}`}
+          >
+            <span>
+              {describeZipProgress(zipProgress)} Changes you make now are not in
+              this ZIP.
+            </span>
+            <button
+              type="button"
+              onClick={zipProgress.cancel}
+              className={`rounded px-3 py-1 ${themeClasses.button.secondary}`}
+            >
+              Cancel export
+            </button>
+          </div>
+        )}
+
         {/* Main Content */}
         <main className="mx-auto px-4 sm:px-6 lg:px-8 py-8">
           {activeTab === "setup" && (
@@ -196,7 +232,7 @@ export default function Home() {
                   fields={event.fields}
                   template={event.template}
                   fonts={event.fonts}
-                  onApply={updateEvent}
+                  onApply={updateEventInOneStep}
                 />
                 <EventImportExport
                   event={event}
@@ -233,7 +269,7 @@ export default function Home() {
               fonts={event.fonts}
               players={event.players}
               onTemplateChange={handleTemplateChange}
-              onFontsChange={(fonts) => updateEvent({ fonts })}
+              onFontsChange={(fonts) => updateEventInOneStep({ fonts })}
             />
           )}
 
@@ -241,31 +277,26 @@ export default function Home() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
               {/* Left Column - Player List (visible on desktop alongside form) */}
               <div className="lg:order-1 space-y-4">
-                <div
-                  className={`${themeClasses.panel} rounded-lg shadow-md p-6 sticky top-20`}
-                >
-                  <h3 className="text-lg font-semibold mb-4 text-slate-950 dark:text-slate-100">
-                    Players ({event.players.length})
-                  </h3>
-                  <div className="max-h-96 overflow-y-auto">
-                    <PlayerList
-                      players={event.players}
-                      selectedPlayerId={selectedPlayerId}
-                      onSelectPlayer={(player) => {
-                        if (playerForm.open(player.id)) {
-                          setSelectedPlayerId(player.id);
-                        }
-                      }}
-                      onDeletePlayer={deletePlayer}
-                      onDuplicatePlayer={duplicatePlayer}
-                      onRemoveAllPlayers={removeAllPlayers}
-                    />
-                  </div>
+                {/* As tall as the window allows, so the add button stays in view. */}
+                <div className="sticky top-20 flex flex-col gap-3 lg:max-h-[calc(100vh-11rem)]">
+                  <PlayerList
+                    players={event.players}
+                    fields={event.fields}
+                    selectedPlayerId={selectedPlayerId}
+                    onSelectPlayer={(player) => {
+                      if (playerForm.open(player.id)) {
+                        setSelectedPlayerId(player.id);
+                      }
+                    }}
+                    onDeletePlayer={deletePlayer}
+                    onDuplicatePlayer={duplicatePlayer}
+                    onRemoveAllPlayers={removeAllPlayers}
+                  />
                   <button
                     onClick={() => {
                       if (playerForm.open(null)) setSelectedPlayerId(null);
                     }}
-                    className={`w-full px-3 py-2 rounded text-sm transition-colors ${themeClasses.button.primary}`}
+                    className={`w-full shrink-0 px-3 py-2 rounded text-sm transition-colors ${themeClasses.button.primary}`}
                   >
                     + Add New Player
                   </button>
@@ -288,7 +319,7 @@ export default function Home() {
                   fields={event.fields}
                   onImportPlayers={importPlayers}
                   onUpdatePlayers={(players, fields) =>
-                    updateEvent({ players, fields })
+                    updateEventInOneStep({ players, fields })
                   }
                 />
                 <BulkPhotoImporter

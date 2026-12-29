@@ -19,6 +19,8 @@ export interface DesignBox {
   fontFamily?: string;
   /** Text size in card pixels. Missing means sized from the box. */
   fontSize?: number;
+  /** Height of a line of long text, as a multiple of the text size. */
+  lineSpacing?: number;
   /** Missing means bold for short text and normal for long text. */
   isBold?: boolean;
   isItalic?: boolean;
@@ -43,15 +45,27 @@ const normalizeLabel = (label: string) => label.trim().toLowerCase();
 
 export const MIN_FONT_SIZE = 8;
 export const MAX_FONT_SIZE = 500;
+export const MIN_LINE_SPACING = 0.8;
+export const MAX_LINE_SPACING = 3;
+const DEFAULT_LINE_SPACING = 1.3;
 
 export const isBoldByDefault = (type: FieldDefinition["type"]) =>
   type !== "textarea";
 
 // Size the text to its box: one line fills a text box, and at least three
 // lines fit in a long text box. Tall boxes stop at a normal reading size.
-const getAutoFontSize = (isLongText: boolean, height: number, cardWidth: number) =>
+const getAutoFontSize = (
+  isLongText: boolean,
+  height: number,
+  cardWidth: number,
+  lineSpacing: number,
+) =>
   isLongText
-    ? clamp(Math.round(Math.min(height / 4.5, cardWidth * 0.038)), 12, 90)
+    ? clamp(
+        Math.round(Math.min(height / (3.46 * lineSpacing), cardWidth * 0.038)),
+        12,
+        90,
+      )
     : clamp(Math.round(height * 0.6), 10, 200);
 
 export function createDesignElement(
@@ -61,9 +75,14 @@ export function createDesignElement(
   card: { width: number; height: number },
 ): TemplateElement {
   const type = field.type === "number" ? "text" : field.type;
+  const lineSpacing = clamp(
+    box.lineSpacing ?? DEFAULT_LINE_SPACING,
+    MIN_LINE_SPACING,
+    MAX_LINE_SPACING,
+  );
   const fontSize = box.fontSize
     ? clamp(Math.round(box.fontSize), MIN_FONT_SIZE, MAX_FONT_SIZE)
-    : getAutoFontSize(type === "textarea", box.height, card.width);
+    : getAutoFontSize(type === "textarea", box.height, card.width, lineSpacing);
   // A box drawn tightly around the letters would cut off larger text, so the
   // element grows evenly above and below to keep the text where it was drawn,
   // unless that would push it over the edge of the card.
@@ -104,7 +123,7 @@ export function createDesignElement(
     fontStyle: box.isItalic ? "italic" : "normal",
     color: box.color,
     textAlign: box.textAlign ?? "left",
-    lineHeight: type === "text" ? height / fontSize : 1.3,
+    lineHeight: type === "text" ? height / fontSize : lineSpacing,
     objectFit: "cover",
     ...photoStyle,
   };

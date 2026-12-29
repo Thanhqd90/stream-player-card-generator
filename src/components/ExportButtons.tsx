@@ -19,7 +19,13 @@ import { themeClasses } from "../utils/themeClasses";
 export interface ZipProgress {
   done: number;
   total: number;
+  cancel: () => void;
 }
+
+export const describeZipProgress = ({ done, total }: ZipProgress) =>
+  done < total
+    ? `Exporting ${done + 1} of ${total}...`
+    : "Creating the ZIP file...";
 
 interface ExportButtonsProps {
   selectedPlayer: Player | null;
@@ -150,7 +156,9 @@ const ExportButtons: React.FC<ExportButtonsProps> = ({
     }
 
     const total = players.length;
-    onZipProgress({ done: 0, total });
+    const abort = new AbortController();
+    const cancel = () => abort.abort();
+    onZipProgress({ done: 0, total, cancel });
 
     // Render each card off screen with the same component as the preview, so
     // both always look alike. Its own root keeps the export going if the user
@@ -169,6 +177,7 @@ const ExportButtons: React.FC<ExportButtonsProps> = ({
       const failedHandles: string[] = [];
 
       for (const [index, player] of players.entries()) {
+        if (abort.signal.aborted) return;
         const handle = player.values.handle || "player";
         try {
           const card = createRef<HTMLDivElement>();
@@ -198,12 +207,13 @@ const ExportButtons: React.FC<ExportButtonsProps> = ({
           failedHandles.push(handle);
           console.error(`Failed to export card for ${handle}:`, error);
         }
-        onZipProgress({ done: index + 1, total });
+        onZipProgress({ done: index + 1, total, cancel });
       }
 
       const exportedCount = players.length - failedHandles.length;
       if (exportedCount > 0) {
         const zipBlob = await zip.generateAsync({ type: "blob" });
+        if (abort.signal.aborted) return;
         saveAs(zipBlob, generateZipFileName(event));
       }
       if (failedHandles.length > 0) {
@@ -322,15 +332,22 @@ const ExportButtons: React.FC<ExportButtonsProps> = ({
             disabled={players.length === 0 || zipProgress !== null}
             className={`w-full px-4 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-purple-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${themeClasses.button.primary.replace("bg-blue-600", "bg-purple-600").replace("hover:bg-blue-700", "hover:bg-purple-700").replace("focus:ring-blue-500", "focus:ring-purple-500")}`}
           >
-            {!zipProgress
-              ? "Export All Cards as ZIP"
-              : zipProgress.done < zipProgress.total
-                ? `Exporting ${zipProgress.done + 1} of ${zipProgress.total}...`
-                : "Creating the ZIP file..."}
+            {zipProgress
+              ? describeZipProgress(zipProgress)
+              : "Export All Cards as ZIP"}
           </button>
+          {zipProgress && (
+            <button
+              type="button"
+              onClick={zipProgress.cancel}
+              className={`mt-2 w-full rounded-md px-4 py-2 ${themeClasses.button.secondary}`}
+            >
+              Cancel export
+            </button>
+          )}
           <p className={`mt-1 text-sm ${themeClasses.muted}`}>
             {zipProgress
-              ? "Keep this page open until the download starts"
+              ? "Keep this page open until the download starts. Changes you make now are not in this ZIP."
               : `Export all ${players.length} player card${players.length === 1 ? "" : "s"} as a ZIP file`}
           </p>
         </div>

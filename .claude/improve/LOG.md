@@ -199,3 +199,52 @@ Unattended, up to 6 cycles, local commits only. Pull request 2 is open and is le
 - **For you to decide:** clearing a cell in the spreadsheet does not clear it in the app. That protects texts typed in the app, but a removed achievement has to be removed by hand.
 
 **Run ended** after 6 of 6 cycles, none parked. The simulation went from 24 to 30 goals and all pass. The commits are local: not pushed and not in pull request 2.
+
+## Run 2026-12-29, night
+
+Unattended, asked for by the user for the next 4 hours. Up to 6 cycles, local commits only.
+
+### Cycle 1, 02:54: reimport-preview and reimport-shared-handles
+- **Two items in one cycle:** both are about the same panel.
+- **Operator notices:** before a corrected spreadsheet changes anything, the app names the new players, those missing from the file, and the rows left out because their handle is shared. A corrected handle can be linked to the old player, so the photo stays. The button is off when there is nothing to update.
+- **Simulation:** 30/31 to 31/31 (new goal `csv-links-corrected-handle`, which failed before).
+- **Review:** approved. Follow-ups: `reimport-duplicates`, `reimport-details`.
+- **Backlog order:** what the user notices most on event day comes first now.
+- **For you to decide:** nothing.
+
+### Cycle 2, 03:08: design-line-spacing
+- **Operator notices:** boxes for long text have a line spacing setting. The samples show three lines, so the spacing can be compared with the design while drawing. The automatic text size takes it into account.
+- **Tried on a real design:** a spacing of 1.5 matches. The box has to be high enough for the lines, or the text shrinks a little.
+- **Simulation:** 31/32 to 32/32 (new goal `design-line-spacing`, which failed before).
+- **Review:** approved. Follow-ups: `design-sample-fit`, `editor-line-height`.
+- **For you to decide:** nothing.
+
+### Cycle 3, 03:20: player-search and list-numbers
+- **Two items in one cycle:** both change the player list.
+- **Operator notices:** the player list has a search over all texts, a "Without a photo" filter with a count, and row numbers. It scrolls in one area, with the search always in view.
+- **Bug found by the simulation:** two actions within 0.6 seconds became one undo step, so one undo after a quick import could also take back the photos. Imports, saving, adding, copying or deleting a player, and applying a design are now steps of their own.
+- **Simulation:** 32/33 to 35/35 (new goals `player-search`, `photo-filter-ignores-logos` and `imports-undo-separately`, which all failed before).
+- **Review:** changes requested, then approved. Fixed: a team logo counted as a player photo. Follow-ups: `list-height`, `undo-steps-editor`, `photo-field-order`.
+- **For you to decide:** nothing.
+
+### Cycle 4, 04:07: zip-close-asks and zip-cancel
+- **Two items in one cycle:** both depend on knowing that an export is running.
+- **Operator notices:** the browser asks before the page closes or reloads during a ZIP export. A "Cancel export" button stops it. Progress and the button are also shown on the other tabs, with a note that changes made meanwhile are not in the ZIP.
+- **Simulation:** 35/37 to 37/37 (new goals `zip-close-asks` and `zip-can-be-cancelled`, which failed before).
+- **Review:** approved. Follow-up: `zip-bar`.
+- **For you to decide:** nothing.
+
+### Cycle 5, 04:55: undo-steps-editor, and a bug found on the way
+- **Bug found while reading the code:** with a box selected in the Template Editor, Backspace in one of its fields deleted the whole box, and the arrow keys moved it. Fixed first, because it could cost the operator work without being noticed.
+- **Operator notices:** typing in the editor's fields only changes that field. Adding, copying or deleting fields and boxes, and changing the background, are undone one at a time.
+- **Simulation:** 37/39 to 39/39 (new goals `editor-typing-is-safe` and `editor-undoes-one-click`, which failed on the old code). Lint errors 13 to 12, baseline lowered.
+- **Review:** approved. Follow-ups: `locked-box-keys`, `undo-steps-rest`.
+- **For you to decide:** nothing.
+
+### Cycle 6, 05:41: list-height
+- **Operator notices:** the player list follows the height of the window, so "+ Add New Player" stays in view on a small laptop. A large screen shows more players at once. The duplicate "Players" heading is gone.
+- **Simulation:** 39/40 to 40/40 (new goal `player-list-fits-laptop`, which failed before).
+- **Review:** approved. Follow-up: `list-height-short`.
+- **For you to decide:** nothing.
+
+**Run ended** after 6 of 6 cycles, none parked. All 40 goals pass. The commits are local: not pushed or merged. The live site still has the Backspace bug from cycle 5.
