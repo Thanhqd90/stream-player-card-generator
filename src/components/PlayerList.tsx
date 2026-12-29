@@ -58,7 +58,9 @@ const PlayerList: React.FC<PlayerListProps> = ({
     );
 
   return (
-    <div className={`${themeClasses.panel} rounded-lg shadow-md p-6`}>
+    <div
+      className={`${themeClasses.panel} rounded-lg shadow-md p-4 flex flex-col min-h-0`}
+    >
       <div className="flex justify-between items-center mb-4">
         <h3 className="text-lg font-semibold text-slate-950 dark:text-slate-100">
           Players ({players.length})
@@ -106,7 +108,7 @@ const PlayerList: React.FC<PlayerListProps> = ({
         )}
       </div>
 
-      <div className="space-y-2 max-h-96 overflow-y-auto">
+      <div className="space-y-2 min-h-32 max-h-96 lg:max-h-none overflow-y-auto">
         {shown.length === 0 && (
           <div className={`py-6 text-center text-sm ${themeClasses.muted}`}>
             <p>No players match.</p>

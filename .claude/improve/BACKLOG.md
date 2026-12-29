@@ -22,7 +22,8 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [x] **zip-close-asks** Reloading or closing the page while a ZIP is being made loses the export without asking. Ask first, as for unsaved changes.
 - [x] **zip-cancel** Add a Cancel button to the ZIP export, and show its progress outside the Players tab. Edits made during an export are not in that ZIP; say so.
 - [x] **undo-steps-editor** Adding or deleting fields and boxes and changing the background within 0.6 seconds of each other are still undone together. Make each its own step, as for players and imports.
-- [ ] **list-height** On a small laptop screen the player list is taller than the window, so "+ Add New Player" is out of view. Base its height on the window.
+- [x] **list-height** On a small laptop screen the player list is taller than the window, so "+ Add New Player" is out of view. Base its height on the window.
+- [ ] **list-height-short** In a very short desktop window (under about 500px, or with high zoom) the player list may spill onto "+ Add New Player", and the save warning can push the button just below the window. From the review; estimated, not tested.
 - [ ] **photo-field-order** With a logo field before the photo field, photos are imported into the logo. Prefer the field with id `playerPhoto`, then the first image field.
 - [ ] **locked-box-keys** Delete and the arrow keys still remove or move a locked box in the Template Editor. Locking should protect it from the keyboard too.
 - [ ] **undo-steps-rest** Forward, Backward, the size presets and the Visible and Locked boxes are still merged into one undo step when clicked within 0.6 seconds.

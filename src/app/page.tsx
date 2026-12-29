@@ -277,32 +277,26 @@ export default function Home() {
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
               {/* Left Column - Player List (visible on desktop alongside form) */}
               <div className="lg:order-1 space-y-4">
-                <div
-                  className={`${themeClasses.panel} rounded-lg shadow-md p-6 sticky top-20`}
-                >
-                  <h3 className="text-lg font-semibold mb-4 text-slate-950 dark:text-slate-100">
-                    Players ({event.players.length})
-                  </h3>
-                  <div>
-                    <PlayerList
-                      players={event.players}
-                      fields={event.fields}
-                      selectedPlayerId={selectedPlayerId}
-                      onSelectPlayer={(player) => {
-                        if (playerForm.open(player.id)) {
-                          setSelectedPlayerId(player.id);
-                        }
-                      }}
-                      onDeletePlayer={deletePlayer}
-                      onDuplicatePlayer={duplicatePlayer}
-                      onRemoveAllPlayers={removeAllPlayers}
-                    />
-                  </div>
+                {/* As tall as the window allows, so the add button stays in view. */}
+                <div className="sticky top-20 flex flex-col gap-3 lg:max-h-[calc(100vh-11rem)]">
+                  <PlayerList
+                    players={event.players}
+                    fields={event.fields}
+                    selectedPlayerId={selectedPlayerId}
+                    onSelectPlayer={(player) => {
+                      if (playerForm.open(player.id)) {
+                        setSelectedPlayerId(player.id);
+                      }
+                    }}
+                    onDeletePlayer={deletePlayer}
+                    onDuplicatePlayer={duplicatePlayer}
+                    onRemoveAllPlayers={removeAllPlayers}
+                  />
                   <button
                     onClick={() => {
                       if (playerForm.open(null)) setSelectedPlayerId(null);
                     }}
-                    className={`w-full px-3 py-2 rounded text-sm transition-colors ${themeClasses.button.primary}`}
+                    className={`w-full shrink-0 px-3 py-2 rounded text-sm transition-colors ${themeClasses.button.primary}`}
                   >
                     + Add New Player
                   </button>

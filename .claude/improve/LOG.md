@@ -240,3 +240,11 @@ Unattended, asked for by the user for the next 4 hours. Up to 6 cycles, local co
 - **Simulation:** 37/39 to 39/39 (new goals `editor-typing-is-safe` and `editor-undoes-one-click`, which failed on the old code). Lint errors 13 to 12, baseline lowered.
 - **Review:** approved. Follow-ups: `locked-box-keys`, `undo-steps-rest`.
 - **For you to decide:** nothing.
+
+### Cycle 6, 05:41: list-height
+- **Operator notices:** the player list follows the height of the window, so "+ Add New Player" stays in view on a small laptop. A large screen shows more players at once. The duplicate "Players" heading is gone.
+- **Simulation:** 39/40 to 40/40 (new goal `player-list-fits-laptop`, which failed before).
+- **Review:** approved. Follow-up: `list-height-short`.
+- **For you to decide:** nothing.
+
+**Run ended** after 6 of 6 cycles, none parked. All 40 goals pass. The commits are local: not pushed or merged. The live site still has the Backspace bug from cycle 5.

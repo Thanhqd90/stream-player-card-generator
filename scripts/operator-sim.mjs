@@ -290,6 +290,32 @@ async function findPlayers(page) {
     `"player57": ${byHandle.length}, "seattle": ${byLocation}/80, without a photo: ${missing.length}, rows numbered: ${!!numbered}, all back: ${all}`);
 }
 
+// A 1366x768 laptop, less the browser's own bars.
+async function smallLaptop(browser, fx) {
+  await mustRun("player-list-fits-laptop", async () => {
+    const page = await open(browser);
+    await importCsv(page, fx.file("labels.csv"));
+    const check = async (width, height, scroll) => {
+      await page.setViewportSize({ width, height });
+      await page.evaluate((y) => window.scrollTo(0, y), scroll);
+      await page.waitForTimeout(100);
+      return page.evaluate(() => {
+        const inView = (el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; };
+        const add = [...document.querySelectorAll("button")].find((b) => b.textContent.includes("Add New Player"));
+        const list = document.querySelector("div.cursor-pointer").parentElement.getBoundingClientRect();
+        const rows = [...document.querySelectorAll("div.cursor-pointer")].filter((el) => {
+          const r = el.getBoundingClientRect(); return inView(el) && r.top >= list.top - 1 && r.bottom <= list.bottom + 1; }).length;
+        return { add: inView(add), search: inView(document.querySelector('[aria-label="Search players"]')), rows };
+      });
+    };
+    const views = { laptop: await check(1366, 650, 0), "laptop scrolled": await check(1366, 650, 300), desktop: await check(1920, 950, 0) };
+    const good = Object.values(views).every((v) => v.add && v.search && v.rows >= 2) && views.desktop.rows > views.laptop.rows;
+    goal("player-list-fits-laptop", good, Object.entries(views).map(([name, v]) =>
+      `${name}: search ${v.search}, add button ${v.add}, ${v.rows} whole rows`).join("; "));
+    await page.context().close();
+  });
+}
+
 async function photosSurviveReload(browser, fx) {
   await mustRun("photos-survive-reload", async () => {
     const page = await open(browser);
@@ -1072,7 +1098,7 @@ try {
   if (!up) throw new Error("server did not start");
   stamp("server ready");
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
-  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), photosSurviveReload(browser, fx),
+  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
     designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), quickImports(browser), fineTuning(browser), zipInterrupted(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {
