@@ -18,7 +18,9 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [x] **box-lower-than-line** A box lower than one line of its text, such as 36px text in a 30px box, still cuts off the bottom of the letters. Check the default template keeps its look.
 - [x] **long-text-cut** Long text boxes do not grow, so with a large text size the last lines are silently cut off. Warn or shrink to fit.
 - [x] **unsubmitted-form** Text typed into the player form but not yet submitted is lost without a question when the tab closes or another player is selected.
-- [ ] **design-line-spacing** On a real design, the long text lines are slightly closer together than in the original. Allow setting the line spacing while drawing.
+- [x] **design-line-spacing** On a real design, the long text lines are slightly closer together than in the original. Allow setting the line spacing while drawing.
+- [ ] **design-sample-fit** While drawing, long text samples do not shrink like the finished card does. A box a few pixels too low for three lines makes the text smaller without a hint. Show the fitted size, or say that the box is too low.
+- [ ] **editor-line-height** The Line Height field in the Template Editor has no limits and saves 0 when emptied. Use the same input as the drawing dialog.
 - [ ] **player-search** Finding one player among 100 means scrolling. Add search and a "missing photo" filter.
 - [ ] **list-numbers** The list of unreadable text says "player 12 in the list", but the player list shows no numbers. Number its rows.
 - [ ] **zip-close-asks** Reloading or closing the page while a ZIP is being made loses the export without asking. Ask first, as for unsaved changes.

@@ -510,8 +510,26 @@ async function textSizes(browser, fx) {
     await second.fill("");
     await second.blur();
     const reset = await second.inputValue();
+    // Long text also needs the line spacing of the design, shown on several lines.
+    await draw(0.8, 0.95);
+    await page.getByLabel("Field for box 3").selectOption({ label: "Fun Fact" });
+    let spacing = "no setting";
+    const spacingInput = page.getByLabel("Line spacing of box 3");
+    if (await spacingInput.count()) {
+      const lineHeight = () => canvas.getByText("Fun Fact").evaluate((el) =>
+        (parseFloat(getComputedStyle(el).lineHeight) / parseFloat(getComputedStyle(el).fontSize)).toFixed(2));
+      const usual = await lineHeight();
+      await page.getByLabel("Text size of box 3").fill("40");
+      await spacingInput.fill("1.5");
+      const lines = (await canvas.getByText("Fun Fact").innerText()).split("\n").length;
+      const onlyLongText = !(await page.getByLabel("Line spacing of box 1").count());
+      spacing = `${usual} to ${await lineHeight()}, ${lines} lines shown, only for long text: ${onlyLongText}`;
+    }
     await page.getByRole("button", { name: "Create template" }).click();
     await canvas.waitFor({ state: "detached" });
+    const story = (await stored(page)).template.elements[2];
+    goal("design-line-spacing", spacing === "1.30 to 1.50, 3 lines shown, only for long text: true" &&
+      story?.lineHeight === 1.5 && story.fontSize === 40, `${spacing}, saved ${story?.lineHeight}`);
     const [handle, location] = (await stored(page)).template.elements;
     // The design is 2000px tall, so the middle of the first box is at 1050.
     const centered = Math.abs(handle.y + handle.height / 2 - 1050) <= 4;

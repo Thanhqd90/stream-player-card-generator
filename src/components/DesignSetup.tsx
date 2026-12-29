@@ -16,7 +16,9 @@ import {
   DesignBox,
   isBoldByDefault,
   MAX_FONT_SIZE,
+  MAX_LINE_SPACING,
   MIN_FONT_SIZE,
+  MIN_LINE_SPACING,
 } from "../utils/designTemplate";
 import { BUILTIN_FONTS } from "../utils/fonts";
 import { CardElementContent, getElementBoxStyle } from "../utils/renderCardElement";
@@ -74,21 +76,25 @@ const hasOwnTemplate = (template: CardTemplate) =>
     JSON.stringify(createDefaultEvent().template.elements);
 
 // Keeps what is being typed until the field is left, so it can be emptied and
-// retyped. Leaving it empty goes back to the automatic size.
-const TextSizeInput: React.FC<{
+// retyped. Leaving it empty goes back to the automatic value.
+const AutoNumberInput: React.FC<{
   label: string;
-  size: number;
-  onChange: (size: number | undefined) => void;
-}> = ({ label, size, onChange }) => {
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  onChange: (value: number | undefined) => void;
+}> = ({ label, value, min, max, step, onChange }) => {
   const [typed, setTyped] = useState<string | null>(null);
   return (
     <input
       type="number"
       aria-label={label}
-      title="Text size in pixels. Empty it for the automatic size."
-      min={MIN_FONT_SIZE}
-      max={MAX_FONT_SIZE}
-      value={typed ?? size}
+      title="Empty this for the automatic value"
+      min={min}
+      max={max}
+      step={step}
+      value={typed ?? value}
       onChange={(e) => {
         setTyped(e.target.value);
         onChange(Number(e.target.value) || undefined);
@@ -459,7 +465,11 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
                       const label =
                         fieldOf(box)?.label ?? (box.name.trim() || "New field");
                       const element = elementOf(box, label);
-                      const value = isPhoto(box) ? SAMPLE_PHOTO : label;
+                      const value = isPhoto(box)
+                        ? SAMPLE_PHOTO
+                        : typeOf(box) === "textarea"
+                          ? `${label}\nSecond line\nThird line`
+                          : label;
                       return (
                         <div key={box.id} style={getElementBoxStyle(element)}>
                           <CardElementContent
@@ -627,14 +637,33 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
                           className={`flex items-center gap-2 ${themeClasses.label}`}
                         >
                           Size (px)
-                          <TextSizeInput
+                          <AutoNumberInput
                             label={`Text size of box ${index + 1}`}
-                            size={elementOf(box, "").fontSize!}
+                            value={elementOf(box, "").fontSize!}
+                            min={MIN_FONT_SIZE}
+                            max={MAX_FONT_SIZE}
                             onChange={(fontSize) =>
                               updateBox(box.id, { fontSize })
                             }
                           />
                         </label>
+                        {typeOf(box) === "textarea" && (
+                          <label
+                            className={`flex items-center gap-2 ${themeClasses.label}`}
+                          >
+                            Line spacing
+                            <AutoNumberInput
+                              label={`Line spacing of box ${index + 1}`}
+                              value={elementOf(box, "").lineHeight!}
+                              min={MIN_LINE_SPACING}
+                              max={MAX_LINE_SPACING}
+                              step={0.1}
+                              onChange={(lineSpacing) =>
+                                updateBox(box.id, { lineSpacing })
+                              }
+                            />
+                          </label>
+                        )}
                         {boxes.some(
                           (other) =>
                             !other.isCoverOnly &&

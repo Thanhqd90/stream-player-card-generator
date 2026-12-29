@@ -211,3 +211,10 @@ Unattended, asked for by the user for the next 4 hours. Up to 6 cycles, local co
 - **Review:** approved. Follow-ups: `reimport-duplicates`, `reimport-details`.
 - **Backlog order:** what the user notices most on event day comes first now.
 - **For you to decide:** nothing.
+
+### Cycle 2, 03:08: design-line-spacing
+- **Operator notices:** boxes for long text have a line spacing setting. The samples show three lines, so the spacing can be compared with the design while drawing. The automatic text size takes it into account.
+- **Tried on a real design:** a spacing of 1.5 matches. The box has to be high enough for the lines, or the text shrinks a little.
+- **Simulation:** 31/32 to 32/32 (new goal `design-line-spacing`, which failed before).
+- **Review:** approved. Follow-ups: `design-sample-fit`, `editor-line-height`.
+- **For you to decide:** nothing.
