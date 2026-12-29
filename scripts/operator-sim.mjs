@@ -262,6 +262,34 @@ async function correctedHandle(browser, fx) {
   });
 }
 
+// "Which one is Player57, and who still has no photo?"
+async function findPlayers(page) {
+  const rows = page.locator("div.cursor-pointer");
+  const search = page.getByLabel("Search players");
+  if (!(await search.count())) return goal("player-search", false, "no search, only scrolling through 100 players");
+  await search.fill("player57");
+  const byHandle = await rows.allInnerTexts();
+  await search.fill("seattle");
+  const byLocation = await rows.count();
+  await search.fill("nobody has this");
+  const none = await page.getByText(/No players match/).count();
+  await search.fill("");
+  // Take one photo away: that player is the only one missing it.
+  await rows.filter({ hasText: "Player42" }).click();
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await page.getByRole("button", { name: "Update Player" }).click();
+  await page.getByLabel(/Without a photo/).check();
+  const missing = await rows.allInnerTexts();
+  await page.getByLabel(/Without a photo/).uncheck();
+  const all = await rows.count();
+  // The undo is needed by the photo check that follows.
+  await page.getByRole("button", { name: /Undo/ }).click();
+  const numbered = byHandle[0]?.startsWith("57.") && missing[0]?.startsWith("42.");
+  goal("player-search", byHandle.length === 1 && byLocation === 80 && none && missing.length === 1 &&
+    missing[0].includes("Player42") && numbered && all === COUNT,
+    `"player57": ${byHandle.length}, "seattle": ${byLocation}/80, without a photo: ${missing.length}, rows numbered: ${!!numbered}, all back: ${all}`);
+}
+
 async function photosSurviveReload(browser, fx) {
   await mustRun("photos-survive-reload", async () => {
     const page = await open(browser);
@@ -272,6 +300,7 @@ async function photosSurviveReload(browser, fx) {
     const seconds = ((Date.now() - started) / 1000).toFixed(1);
     const shown = await page.getByText("✓ Photo added").count();
     goal("photos-match-filenames", shown === COUNT, `${shown}/${COUNT} matched in ${seconds}s`);
+    await mustRun("player-search", () => findPlayers(page));
     await stored(page);
     await page.reload();
     await page.getByRole("button", { name: /Players & Export/ }).click();
@@ -750,6 +779,40 @@ async function openTinyText(browser) {
   });
 }
 
+// Two quick actions are two steps, or one undo takes back too much. A logo is
+// not a photo, so a player who only has a logo still counts as missing one.
+async function quickImports(browser) {
+  await mustRun("imports-undo-separately", async () => {
+    const first = await open(browser);
+    const event = await stored(first);
+    await first.context().close();
+    const logo = `data:image/png;base64,${(await sharp({ create: { width: 9, height: 9, channels: 3, background: "red" } }).png().toBuffer()).toString("base64")}`;
+    event.fields.push({ id: "team_logo", label: "Team Logo", type: "image" });
+    event.players = [
+      { id: "1", values: { handle: "Ace", team_logo: logo } }, { id: "2", values: { handle: "Bee", playerPhoto: logo } }];
+    const page = await open(browser, ([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(event)]);
+    const missing = await page.getByLabel(/Without a photo/).locator("xpath=..").innerText();
+    goal("photo-filter-ignores-logos", missing.includes("(1)"), `one of two players has a photo, the other a logo: "${missing.trim()}"`);
+    // Both files in one go, as fast as the app can take them.
+    await page.evaluate(async () => {
+      const send = (text) => {
+        const input = document.querySelector("#csv-file");
+        const files = new DataTransfer();
+        files.items.add(new File([text], "players.csv", { type: "text/csv" }));
+        input.files = files.files;
+        input.dispatchEvent(new Event("change", { bubbles: true }));
+      };
+      const until = async (n) => { while (!document.body.innerText.includes(`Players (${n})`)) await new Promise((r) => setTimeout(r, 5)); };
+      send("Handle\nCat"); await until(3);
+      send("Handle\nDee"); await until(4);
+    });
+    await page.getByRole("button", { name: /Undo/ }).click();
+    const left = (await stored(page)).players.length;
+    goal("imports-undo-separately", left === 3, `2 players, then 2 quick imports of 1, then one undo: ${left} players, expected 3`);
+    await page.context().close();
+  });
+}
+
 // The operator is interrupted while typing and clicks something else.
 async function typedTextIsKept(browser) {
   await mustRun("typed-text-is-kept", async () => {
@@ -921,7 +984,7 @@ try {
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
   await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
-    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), zipMatchesPreview(browser, fx)]);
+    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), quickImports(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {
   broke = true;
   console.error("SIMULATION BROKE:", error);

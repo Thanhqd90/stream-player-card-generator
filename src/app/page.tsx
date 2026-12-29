@@ -40,6 +40,7 @@ export default function Home() {
     updateEventName,
     resetEvent,
     updateEvent,
+    updateEventInOneStep,
     undo,
     redo,
     canUndo,
@@ -196,7 +197,7 @@ export default function Home() {
                   fields={event.fields}
                   template={event.template}
                   fonts={event.fonts}
-                  onApply={updateEvent}
+                  onApply={updateEventInOneStep}
                 />
                 <EventImportExport
                   event={event}
@@ -247,9 +248,10 @@ export default function Home() {
                   <h3 className="text-lg font-semibold mb-4 text-slate-950 dark:text-slate-100">
                     Players ({event.players.length})
                   </h3>
-                  <div className="max-h-96 overflow-y-auto">
+                  <div>
                     <PlayerList
                       players={event.players}
+                      fields={event.fields}
                       selectedPlayerId={selectedPlayerId}
                       onSelectPlayer={(player) => {
                         if (playerForm.open(player.id)) {
@@ -288,7 +290,7 @@ export default function Home() {
                   fields={event.fields}
                   onImportPlayers={importPlayers}
                   onUpdatePlayers={(players, fields) =>
-                    updateEvent({ players, fields })
+                    updateEventInOneStep({ players, fields })
                   }
                 />
                 <BulkPhotoImporter

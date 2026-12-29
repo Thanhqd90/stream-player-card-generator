@@ -61,8 +61,8 @@ export function useEventManager() {
   // Record a pre-change snapshot onto the undo stack. Snapshots taken within
   // HISTORY_COALESCE_MS of each other are treated as one edit (so dragging an
   // element, or typing into a field, produces one undo step, not hundreds).
-  // `force` bypasses coalescing for standalone destructive actions (reset,
-  // import) so they're always their own undo step.
+  // `force` bypasses coalescing for standalone actions (reset, imports, saving
+  // or deleting a player) so they're always their own undo step.
   const pushHistorySnapshot = useCallback(
     (snapshot: SavedEvent, force: boolean) => {
       const now = Date.now();
@@ -76,20 +76,27 @@ export function useEventManager() {
         });
         setRedoStack([]);
       }
-      lastHistoryPushRef.current = now;
+      // What follows a step of its own must not be merged into it either.
+      lastHistoryPushRef.current = force ? 0 : now;
     },
     [],
   );
 
   const updateEvent = useCallback(
-    (updates: Partial<SavedEvent>) => {
+    (updates: Partial<SavedEvent>, isOwnUndoStep = false) => {
       setEvent((prev) => {
         if (!prev) return prev;
-        pushHistorySnapshot(prev, false);
+        pushHistorySnapshot(prev, isOwnUndoStep);
         return { ...prev, ...updates };
       });
     },
     [pushHistorySnapshot],
+  );
+
+  // For actions of one click, unlike dragging or typing.
+  const updateEventInOneStep = useCallback(
+    (updates: Partial<SavedEvent>) => updateEvent(updates, true),
+    [updateEvent],
   );
 
   const undo = useCallback(() => {
@@ -151,26 +158,26 @@ export function useEventManager() {
         id: crypto.randomUUID(),
       };
 
-      updateEvent({
+      updateEventInOneStep({
         players: [...event.players, newPlayer],
       });
 
       setSelectedPlayerId(newPlayer.id);
     },
-    [event, updateEvent],
+    [event, updateEventInOneStep],
   );
 
   const updatePlayer = useCallback(
     (updatedPlayer: Player) => {
       if (!event) return;
 
-      updateEvent({
+      updateEventInOneStep({
         players: event.players.map((p) =>
           p.id === updatedPlayer.id ? updatedPlayer : p,
         ),
       });
     },
-    [event, updateEvent],
+    [event, updateEventInOneStep],
   );
 
   const deletePlayer = useCallback(
@@ -178,7 +185,7 @@ export function useEventManager() {
       if (!event) return;
 
       const updatedPlayers = event.players.filter((p) => p.id !== playerId);
-      updateEvent({
+      updateEventInOneStep({
         players: updatedPlayers,
       });
 
@@ -188,7 +195,7 @@ export function useEventManager() {
         );
       }
     },
-    [event, selectedPlayerId, updateEvent],
+    [event, selectedPlayerId, updateEventInOneStep],
   );
 
   const removeAllPlayers = useCallback(() => {
@@ -212,20 +219,20 @@ export function useEventManager() {
         },
       };
 
-      updateEvent({
+      updateEventInOneStep({
         players: [...event.players, duplicatedPlayer],
       });
 
       setSelectedPlayerId(duplicatedPlayer.id);
     },
-    [event, updateEvent],
+    [event, updateEventInOneStep],
   );
 
   const importPlayers = useCallback(
     (importedPlayers: Player[], fields: FieldDefinition[]) => {
       if (!event) return;
 
-      updateEvent({
+      updateEventInOneStep({
         fields,
         players: [...event.players, ...importedPlayers],
       });
@@ -234,7 +241,7 @@ export function useEventManager() {
         setSelectedPlayerId(importedPlayers[0].id);
       }
     },
-    [event, selectedPlayerId, updateEvent],
+    [event, selectedPlayerId, updateEventInOneStep],
   );
 
   const importPlayerPhotos = useCallback(
@@ -245,7 +252,7 @@ export function useEventManager() {
         updates.map((u) => [u.playerId, u.dataUrl]),
       );
 
-      updateEvent({
+      updateEventInOneStep({
         players: event.players.map((p) => {
           const dataUrl = updateByPlayerId.get(p.id);
           if (dataUrl === undefined) return p;
@@ -253,7 +260,7 @@ export function useEventManager() {
         }),
       });
     },
-    [event, updateEvent],
+    [event, updateEventInOneStep],
   );
 
   const importEvent = useCallback(
@@ -308,6 +315,7 @@ export function useEventManager() {
     importPlayerPhotos,
     importEvent,
     updateEvent,
+    updateEventInOneStep,
     updateEventName,
     resetEvent,
     clearForm,

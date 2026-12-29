@@ -218,3 +218,11 @@ Unattended, asked for by the user for the next 4 hours. Up to 6 cycles, local co
 - **Simulation:** 31/32 to 32/32 (new goal `design-line-spacing`, which failed before).
 - **Review:** approved. Follow-ups: `design-sample-fit`, `editor-line-height`.
 - **For you to decide:** nothing.
+
+### Cycle 3, 03:20: player-search and list-numbers
+- **Two items in one cycle:** both change the player list.
+- **Operator notices:** the player list has a search over all texts, a "Without a photo" filter with a count, and row numbers. It scrolls in one area, with the search always in view.
+- **Bug found by the simulation:** two actions within 0.6 seconds became one undo step, so one undo after a quick import could also take back the photos. Imports, saving, adding, copying or deleting a player, and applying a design are now steps of their own.
+- **Simulation:** 32/33 to 35/35 (new goals `player-search`, `photo-filter-ignores-logos` and `imports-undo-separately`, which all failed before).
+- **Review:** changes requested, then approved. Fixed: a team logo counted as a player photo. Follow-ups: `list-height`, `undo-steps-editor`, `photo-field-order`.
+- **For you to decide:** nothing.

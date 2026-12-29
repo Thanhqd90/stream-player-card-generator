@@ -21,8 +21,11 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [x] **design-line-spacing** On a real design, the long text lines are slightly closer together than in the original. Allow setting the line spacing while drawing.
 - [ ] **design-sample-fit** While drawing, long text samples do not shrink like the finished card does. A box a few pixels too low for three lines makes the text smaller without a hint. Show the fitted size, or say that the box is too low.
 - [ ] **editor-line-height** The Line Height field in the Template Editor has no limits and saves 0 when emptied. Use the same input as the drawing dialog.
-- [ ] **player-search** Finding one player among 100 means scrolling. Add search and a "missing photo" filter.
-- [ ] **list-numbers** The list of unreadable text says "player 12 in the list", but the player list shows no numbers. Number its rows.
+- [x] **player-search** Finding one player among 100 means scrolling. Add search and a "missing photo" filter.
+- [ ] **list-height** On a small laptop screen the player list is taller than the window, so "+ Add New Player" is out of view. Base its height on the window.
+- [ ] **undo-steps-editor** Adding or deleting fields and boxes and changing the background within 0.6 seconds of each other are still undone together. Make each its own step, as for players and imports.
+- [ ] **photo-field-order** With a logo field before the photo field, photos are imported into the logo. Prefer the field with id `playerPhoto`, then the first image field.
+- [x] **list-numbers** The list of unreadable text says "player 12 in the list", but the player list shows no numbers. Number its rows.
 - [ ] **zip-close-asks** Reloading or closing the page while a ZIP is being made loses the export without asking. Ask first, as for unsaved changes.
 - [ ] **zip-cancel** Add a Cancel button to the ZIP export, and show its progress outside the Players tab. Edits made during an export are not in that ZIP; say so.
 - [ ] **fonts-not-loaded** Inter, Roboto and Poppins are in the font list but only work if they are installed on the PC; otherwise another font is shown without a word. Bundle or mark them. Also allow importing a font from the drawing dialog.
