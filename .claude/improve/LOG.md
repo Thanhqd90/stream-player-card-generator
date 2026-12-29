@@ -184,3 +184,10 @@ Unattended, up to 6 cycles, local commits only. Pull request 2 is open and is le
 - **Review:** approved. Follow-ups: `list-numbers`, `tiny-text-deleted-field`.
 - **Backlog:** `text-overflow` is ticked, because cycles 1 and 2 covered it. `unsubmitted-form` and `reimport` moved to the top, because both cost the operator work.
 - **For you to decide:** nothing.
+
+### Cycle 5, 01:13: unsubmitted-form and deleted-player-edit
+- **Two items in one cycle:** both came from the same form state.
+- **Operator notices:** text typed for a player is no longer lost. It survives switching tabs, the app asks before another player replaces it, and the browser asks before the page closes. After deleting the player in the form, the next player typed is added normally.
+- **Simulation:** 28/29 to 29/29 (new goal `typed-text-is-kept`, which failed before). Lint errors 14 to 13, baseline lowered.
+- **Review:** changes requested, then approved. Fixed: with an event file without an id, the new form accepted no typing. Follow-ups: `replace-event-asks`, `photo-input-stays`, `missing-ids`.
+- **For you to decide:** nothing. "Cancel" still discards without asking.

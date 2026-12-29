@@ -17,6 +17,7 @@ import ThemeToggle from "../components/ThemeToggle";
 import { ThemeProvider } from "../contexts/ThemeContext";
 import { themeClasses } from "../utils/themeClasses";
 import { useEventManager } from "../hooks/useEventManager";
+import { usePlayerForm } from "../hooks/usePlayerForm";
 import { ensureImportedFontsLoaded } from "../utils/fonts";
 import { resizeTemplateCanvas } from "../utils/templateSize";
 
@@ -47,7 +48,7 @@ export default function Home() {
 
   const [activeTab, setActiveTab] = useState<TabType>("setup");
   const [zipProgress, setZipProgress] = useState<ZipProgress | null>(null);
-  const [editingPlayer, setEditingPlayer] = useState<string | null>(null);
+  const playerForm = usePlayerForm(event);
 
   React.useEffect(() => {
     if (event?.fonts?.length) {
@@ -79,16 +80,12 @@ export default function Home() {
   ];
 
   const handlePlayerSave = (player: any) => {
-    if (editingPlayer) {
+    if (playerForm.editedPlayer) {
       updatePlayer(player);
     } else {
       addPlayer(player);
     }
-    setEditingPlayer(null);
-  };
-
-  const handlePlayerCancel = () => {
-    setEditingPlayer(null);
+    playerForm.clear();
   };
 
   const handleFieldsChange = (fields: any) => {
@@ -255,21 +252,18 @@ export default function Home() {
                       players={event.players}
                       selectedPlayerId={selectedPlayerId}
                       onSelectPlayer={(player) => {
-                        setSelectedPlayerId(player.id);
-                        setEditingPlayer(player.id);
+                        if (playerForm.open(player.id)) {
+                          setSelectedPlayerId(player.id);
+                        }
                       }}
                       onDeletePlayer={deletePlayer}
                       onDuplicatePlayer={duplicatePlayer}
-                      onRemoveAllPlayers={() => {
-                        removeAllPlayers();
-                        setEditingPlayer(null);
-                      }}
+                      onRemoveAllPlayers={removeAllPlayers}
                     />
                   </div>
                   <button
                     onClick={() => {
-                      setEditingPlayer(null);
-                      setSelectedPlayerId(null);
+                      if (playerForm.open(null)) setSelectedPlayerId(null);
                     }}
                     className={`w-full px-3 py-2 rounded text-sm transition-colors ${themeClasses.button.primary}`}
                   >
@@ -281,15 +275,13 @@ export default function Home() {
               {/* Middle Column - Player Management Form */}
               <div className="lg:order-2 space-y-6">
                 <DynamicPlayerForm
-                  player={
-                    editingPlayer
-                      ? event.players.find((p) => p.id === editingPlayer) ||
-                        null
-                      : null
-                  }
+                  key={playerForm.editedPlayer?.id ?? "new"}
+                  player={playerForm.editedPlayer}
                   fields={event.fields}
+                  changes={playerForm.changes}
+                  onChange={playerForm.setValue}
                   onSave={handlePlayerSave}
-                  onCancel={handlePlayerCancel}
+                  onCancel={playerForm.clear}
                 />
                 <CsvImporter
                   fields={event.fields}
@@ -350,8 +342,8 @@ export default function Home() {
                     updateEvent({ exportScale })
                   }
                   onOpenPlayer={(playerId, fieldId) => {
+                    if (!playerForm.open(playerId)) return;
                     setSelectedPlayerId(playerId);
-                    setEditingPlayer(playerId);
                     // Once the form shows this player.
                     setTimeout(() => {
                       const input = document.getElementById(fieldId);

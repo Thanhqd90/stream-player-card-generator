@@ -17,7 +17,10 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [x] **tiny-text-open** Let the operator click a player in the list of unreadable text to open that player, and tell players with the same or no handle apart, for example by row number.
 - [x] **box-lower-than-line** A box lower than one line of its text, such as 36px text in a 30px box, still cuts off the bottom of the letters. Check the default template keeps its look.
 - [x] **long-text-cut** Long text boxes do not grow, so with a large text size the last lines are silently cut off. Warn or shrink to fit.
-- [ ] **unsubmitted-form** Text typed into the player form but not yet submitted is lost without a question when the tab closes or another player is selected.
+- [x] **unsubmitted-form** Text typed into the player form but not yet submitted is lost without a question when the tab closes or another player is selected.
+- [ ] **replace-event-asks** Import Event and Reset silently drop text that is typed in the player form but not saved. Mention it in the question before replacing the event.
+- [ ] **photo-input-stays** After "Add Player", the photo input still shows the last file name, and picking that same file for the next player does nothing. Empty it.
+- [ ] **missing-ids** Imported event files may lack ids for the event or its players, so players cannot be told apart when editing or deleting. Add ids on import and load.
 - [ ] **reimport** Importing a corrected spreadsheet adds 100 duplicates. Offer to update players by handle and keep their photos.
 - [ ] **list-numbers** The list of unreadable text says "player 12 in the list", but the player list shows no numbers. Number its rows.
 - [ ] **tiny-text-deleted-field** A text box whose field was deleted can still be listed as unreadable, with its raw field id and nothing to focus. Leave it out, or say the box has no field.
@@ -34,7 +37,7 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [ ] **background-fit** Art of unknown size is always cropped to cover the card. Offer fit, fill and position controls beside "Match card to image size".
 - [x] **text-overflow** Long handles are cut off without warning, also in boxes drawn on a design. Offer shrink-to-fit per text element and flag the cards that overflow.
 - [x] **security-updates** Update `next` and `eslint-config-next` to 16.5.3 and `papaparse` to 5.7.2: npm audit reports a critical advisory in the installed Next.js. Read the upgrade notes first.
-- [ ] **deleted-player-edit** Deleting the player being edited leaves `editingPlayer` set in `page.tsx`, so saving the form does nothing and loses the entry.
+- [x] **deleted-player-edit** Deleting the player being edited leaves `editingPlayer` set in `page.tsx`, so saving the form does nothing and loses the entry.
 - [ ] **preview-escaping** The new-tab preview writes the handle into HTML unescaped, so a handle or shared event file can break the page or run script.
 - [ ] **event-import** Importing event JSON skips the migration for old versions and barely checks the contents.
 - [ ] **clamp-size** `clampElementToBounds` limits width and height using the position before clamping, so elements off the edge shrink to 20px.

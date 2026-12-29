@@ -657,6 +657,56 @@ async function openTinyText(browser) {
   });
 }
 
+// The operator is interrupted while typing and clicks something else.
+async function typedTextIsKept(browser) {
+  await mustRun("typed-text-is-kept", async () => {
+    const first = await open(browser);
+    const event = await stored(first);
+    await first.context().close();
+    event.players = ["Ace", "Bee"].map((handle) => ({ id: handle, values: { handle, location: "Seattle" } }));
+    event.selectedPlayerId = "Ace";
+    delete event.id; // An event file written or edited by hand may not have one.
+    const page = await open(browser, ([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(event)]);
+    page.removeAllListeners("dialog");
+    let answer = false;
+    const asked = [];
+    page.on("dialog", (d) => { asked.push(d.type()); return answer ? d.accept() : d.dismiss(); });
+    const row = (handle) => page.locator("div.cursor-pointer").filter({ hasText: handle });
+    const value = (id) => page.locator(`#${id}`).inputValue();
+    const steps = {};
+    await row("Ace").click();
+    await row("Bee").click();
+    steps["no question without changes"] = asked.length === 0 && (await value("handle")) === "Bee";
+    await page.locator("#location").fill("Portland");
+    await row("Ace").click();
+    steps["asks before another player"] = asked.length === 1 && (await value("location")) === "Portland" && (await value("handle")) === "Bee";
+    await page.getByRole("button", { name: /Setup/ }).click();
+    await page.getByRole("button", { name: /Players & Export/ }).click();
+    steps["other tab and back"] = (await value("location")) === "Portland" && (await value("handle")) === "Bee";
+    await stored(page);
+    await page.close({ runBeforeUnload: true });
+    for (let i = 0; i < 20 && !asked.includes("beforeunload"); i++) await new Promise((r) => setTimeout(r, 100));
+    steps["asks before closing"] = asked.includes("beforeunload");
+    await page.getByRole("button", { name: "Update Player" }).click();
+    asked.length = 0;
+    answer = true;
+    await page.locator("#handle").fill("Newcomer");
+    await row("Ace").click();
+    steps["discards when told to"] = asked.length === 1 && (await value("handle")) === "Ace";
+    // Deleting the player in the form must not swallow the next one typed.
+    await page.locator("#location").fill("Nowhere");
+    await row("Ace").getByTitle("Delete player").click();
+    steps["empty form after deleting"] = (await value("location")) === "";
+    await page.locator("#handle").fill("Cat");
+    await page.getByRole("button", { name: "Add Player" }).click();
+    const players = (await stored(page)).players.map((p) => `${p.values.handle} ${p.values.location}`).join(", ");
+    steps["saved"] = players === "Bee Portland, Cat ";
+    const failed = Object.keys(steps).filter((k) => !steps[k]);
+    goal("typed-text-is-kept", !failed.length, `failed: ${failed.join(", ") || "nothing"}, players: ${players}`);
+    await page.context().close();
+  });
+}
+
 async function zipMatchesPreview(browser, fx) {
   await mustRun("zip-matches-single-export", async () => {
     const first = await open(browser);
@@ -778,7 +828,7 @@ try {
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
   await Promise.all([spreadsheets(browser, fx), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
-    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), zipMatchesPreview(browser, fx)]);
+    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {
   broke = true;
   console.error("SIMULATION BROKE:", error);
