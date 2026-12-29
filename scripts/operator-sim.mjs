@@ -549,6 +549,11 @@ async function longTextFits(browser) {
       return texts;
     });
     const short = await measure();
+    // Which players to shorten, known before exporting. The location also
+    // shrinks, but stays readable, so it is not listed.
+    const list = page.getByTestId("tiny-text-list");
+    await list.waitFor({ timeout: 3000 }).catch(() => {});
+    const listed = (await list.count()) ? await list.locator("li").allInnerTexts() : [];
     await page.getByText("AVeryLong", { exact: false }).first().click();
     await page.getByTestId("card-preview").getByText("AVeryLong", { exact: false }).waitFor({ timeout: 5000 });
     const long = await measure();
@@ -568,6 +573,13 @@ async function longTextFits(browser) {
     await writeFile(path.join(DIR, "long.png"), zipped);
     goal("long-text-fits", !cut.length && kept && a.equals(b),
       `cut off: ${cut.join(", ") || "nothing"}, text that fits keeps its size: ${kept}, handle at ${long["AVery"].size}px, ZIP same as single: ${a.equals(b)}`);
+    // Shortening the text takes the player off the list.
+    await page.locator("#funFact").fill("Short story");
+    await page.getByRole("button", { name: "Update Player" }).click();
+    const gone = await list.waitFor({ state: "detached", timeout: 3000 }).then(() => true, () => false);
+    goal("tiny-text-listed", listed.length === 1 && listed[0].includes("AVeryLong") &&
+      listed[0].includes("Fun Fact") && !listed[0].includes("Location") && gone,
+      `listed: ${listed.join(" | ") || "nothing"}, gone after shortening: ${gone}`);
     await page.context().close();
   });
 }

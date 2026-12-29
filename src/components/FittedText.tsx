@@ -8,6 +8,7 @@ function fitText(text: HTMLElement, isLongText: boolean) {
   text.style.fontSize = "";
   text.style.lineHeight = "";
   text.style.whiteSpace = "";
+  delete text.dataset.shrunkTo;
 
   const box = text.parentElement;
   if (!box || text.clientWidth === 0) return;
@@ -42,6 +43,8 @@ function fitText(text: HTMLElement, isLongText: boolean) {
     else fits = size;
   }
   text.style.fontSize = `${fits}px`;
+  // Read by findTinyText.
+  text.dataset.shrunkTo = String(fits);
 }
 
 interface FittedTextProps {

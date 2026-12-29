@@ -164,3 +164,10 @@ Unattended, up to 6 cycles, local commits only. Pull request 2 is open and is le
 - **Simulation:** 24/25 to 25/25 (new goal `long-text-fits`, which failed before).
 - **Review:** approved. Follow-ups: `tiny-text-list`, `box-lower-than-line`.
 - **For you to decide:** nothing. In the drawing dialog the samples do not shrink, because they show field names and not real players.
+
+### Cycle 2, 22:49: tiny-text-list
+- **Operator notices:** above the export buttons, a list names the players and fields whose text shrank until it is too small to read (under 2% of the card width, 10px on a 500px card). It updates after changes and never blocks an export.
+- **With 100 players who all have long text:** the list is there in under a second and the page keeps responding.
+- **Simulation:** 25/26 to 26/26 (new goal `tiny-text-listed`, which failed before).
+- **Review:** approved. Follow-up: `tiny-text-open`.
+- **For you to decide:** nothing.

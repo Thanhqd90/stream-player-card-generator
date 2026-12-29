@@ -13,6 +13,7 @@ import {
   dedupeFileName,
 } from "../utils/fileNames";
 import PlayerCard from "./PlayerCard";
+import TinyTextList from "./TinyTextList";
 import { themeClasses } from "../utils/themeClasses";
 
 export interface ZipProgress {
@@ -243,6 +244,12 @@ const ExportButtons: React.FC<ExportButtonsProps> = ({
             />
           </div>
         )}
+
+        <TinyTextList
+          players={players}
+          template={template}
+          fields={event.fields}
+        />
 
         {/* PNG size, used by all three exports below */}
         <div>
