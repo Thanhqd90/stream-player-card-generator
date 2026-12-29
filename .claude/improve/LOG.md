@@ -129,3 +129,73 @@ Three single cycles requested by the user: the three goals that still fail.
 - **Review:** approved. Follow-up: `background-retry`.
 - **For you to decide:** nothing. Backgrounds uploaded there before this fix stay at 1200px until they are uploaded again.
 - **Run ended.** All 22 goals pass. Nothing was pushed or merged.
+
+## Run 2026-12-28, afternoon
+
+A single cycle requested by the user.
+
+### Cycle 1, 15:21: design-box-style
+- **Operator notices:** while drawing, each text box has a font, bold, italic and alignment, and each photo box has rounded corners and a border. The design shows a live sample drawn by the same code as the card. New boxes start with the font chosen last.
+- **Tried on the user's real design:** font style, photo corners and border now match closely. What differs is text size and bold on the smaller lines.
+- **Simulation:** 22/23 to 23/23 (new goal `design-box-style`, which failed before).
+- **Review:** changes requested, then approved. Fixed: Ctrl+Z while typing in the border field deleted a box. Follow-ups: `design-text-size`, `design-undo-styles`, `fonts-not-loaded`.
+- **For you to decide:** nothing.
+- **Run ended.** Not pushed or merged.
+
+## Run 2026-12-28, evening
+
+A single cycle requested by the user.
+
+### Cycle 1, 21:57: design-text-size
+- **Operator notices:** every text box has a size in pixels, shown live while drawing. Emptying it goes back to the automatic size. Text larger than its box stays where it was drawn instead of being cut off.
+- **Tried on a real design:** the text sizes can now be matched. Line spacing of long text still differs slightly.
+- **Simulation:** 23/24 to 24/24 (new goal `design-text-size`, which failed before).
+- **Review:** changes requested, then approved. Fixed: enlarged text at the edge of the card was cut off and differed from the preview. Follow-ups: `long-names-cut`, `long-text-cut`, `design-line-spacing`.
+- **For you to decide:** nothing.
+- **Run ended.** The user asked for a pull request with this and the previous cycle.
+
+## Run 2026-12-28, night
+
+Unattended, up to 6 cycles, local commits only. Pull request 2 is open and is left alone.
+
+### Cycle 1, 22:01: long-names-cut and long-text-cut
+- **Two items in one cycle:** same cause, same fix.
+- **Operator notices:** a name, location or story too long for its box shrinks until all of it is visible, in the preview, the PNG and the ZIP. Text that already fits looks as before.
+- **Simulation:** 24/25 to 25/25 (new goal `long-text-fits`, which failed before).
+- **Review:** approved. Follow-ups: `tiny-text-list`, `box-lower-than-line`.
+- **For you to decide:** nothing. In the drawing dialog the samples do not shrink, because they show field names and not real players.
+
+### Cycle 2, 22:49: tiny-text-list
+- **Operator notices:** above the export buttons, a list names the players and fields whose text shrank until it is too small to read (under 2% of the card width, 10px on a 500px card). It updates after changes and never blocks an export.
+- **With 100 players who all have long text:** the list is there in under a second and the page keeps responding.
+- **Simulation:** 25/26 to 26/26 (new goal `tiny-text-listed`, which failed before).
+- **Review:** approved. Follow-up: `tiny-text-open`.
+- **For you to decide:** nothing.
+
+### Cycle 3, 23:37: box-lower-than-line
+- **Operator notices:** text in a box that is lower than its line no longer loses the bottom of its letters. It moves up and shrinks just enough. All players get the same size, whatever letters are in their name. The default card looks as before.
+- **Simulation:** 26/27 to 27/27 (new goal `low-box-shows-letters`, which failed before).
+- **Review:** approved, no follow-up worth a backlog item.
+- **For you to decide:** nothing. A template that relied on cut-off letters now shows smaller text there; a higher box brings the size back.
+
+### Cycle 4, 00:24: tiny-text-open
+- **Operator notices:** clicking a name in the list of unreadable text opens that player with the cursor in the text to shorten. Players with the same handle or none are told apart by their place in the player list.
+- **Simulation:** 27/28 to 28/28 (new goal `tiny-text-opens-player`, which failed before).
+- **Review:** approved. Follow-ups: `list-numbers`, `tiny-text-deleted-field`.
+- **Backlog:** `text-overflow` is ticked, because cycles 1 and 2 covered it. `unsubmitted-form` and `reimport` moved to the top, because both cost the operator work.
+- **For you to decide:** nothing.
+
+### Cycle 5, 01:13: unsubmitted-form and deleted-player-edit
+- **Two items in one cycle:** both came from the same form state.
+- **Operator notices:** text typed for a player is no longer lost. It survives switching tabs, the app asks before another player replaces it, and the browser asks before the page closes. After deleting the player in the form, the next player typed is added normally.
+- **Simulation:** 28/29 to 29/29 (new goal `typed-text-is-kept`, which failed before). Lint errors 14 to 13, baseline lowered.
+- **Review:** changes requested, then approved. Fixed: with an event file without an id, the new form accepted no typing. Follow-ups: `replace-event-asks`, `photo-input-stays`, `missing-ids`.
+- **For you to decide:** nothing. "Cancel" still discards without asking.
+
+### Cycle 6, 02:01: reimport
+- **Operator notices:** when a spreadsheet holds players who are already in the event, the app offers to update them and add only the new ones. Photos stay, and empty cells change nothing. Players who are not in the file are kept and named. Adding everyone as new players is still possible.
+- **Simulation:** 29/30 to 30/30 (new goal `csv-updates-players`, which failed before).
+- **Review:** approved. Follow-ups: `reimport-shared-handles`, `reimport-preview`.
+- **For you to decide:** clearing a cell in the spreadsheet does not clear it in the app. That protects texts typed in the app, but a removed achievement has to be removed by hand.
+
+**Run ended** after 6 of 6 cycles, none parked. The simulation went from 24 to 30 goals and all pass. The commits are local: not pushed and not in pull request 2.

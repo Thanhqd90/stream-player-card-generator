@@ -16,6 +16,18 @@ export interface DesignBox {
   type: "text" | "textarea" | "image";
   /** Text color that is readable on this part of the design. */
   color: string;
+  fontFamily?: string;
+  /** Text size in card pixels. Missing means sized from the box. */
+  fontSize?: number;
+  /** Missing means bold for short text and normal for long text. */
+  isBold?: boolean;
+  isItalic?: boolean;
+  textAlign?: "left" | "center" | "right";
+  /** Photo corners, as a percentage of the shorter side. 50 makes a circle. */
+  cornerPercent?: number;
+  /** Photo border, in card pixels. */
+  borderWidth?: number;
+  borderColor?: string;
 }
 
 export interface Design {
@@ -29,37 +41,72 @@ const clamp = (value: number, min: number, max: number) =>
 
 const normalizeLabel = (label: string) => label.trim().toLowerCase();
 
-function createElement(
+export const MIN_FONT_SIZE = 8;
+export const MAX_FONT_SIZE = 500;
+
+export const isBoldByDefault = (type: FieldDefinition["type"]) =>
+  type !== "textarea";
+
+// Size the text to its box: one line fills a text box, and at least three
+// lines fit in a long text box. Tall boxes stop at a normal reading size.
+const getAutoFontSize = (isLongText: boolean, height: number, cardWidth: number) =>
+  isLongText
+    ? clamp(Math.round(Math.min(height / 4.5, cardWidth * 0.038)), 12, 90)
+    : clamp(Math.round(height * 0.6), 10, 200);
+
+export function createDesignElement(
   box: DesignBox,
   field: FieldDefinition,
   zIndex: number,
-  cardWidth: number,
+  card: { width: number; height: number },
 ): TemplateElement {
   const type = field.type === "number" ? "text" : field.type;
-  // Size the text to its box: one line fills a text box, and at least three
-  // lines fit in a long text box. Tall boxes stop at a normal reading size.
-  const fontSize =
-    type === "textarea"
-      ? clamp(Math.round(Math.min(box.height / 4.5, cardWidth * 0.038)), 12, 90)
-      : clamp(Math.round(box.height * 0.6), 10, 200);
+  const fontSize = box.fontSize
+    ? clamp(Math.round(box.fontSize), MIN_FONT_SIZE, MAX_FONT_SIZE)
+    : getAutoFontSize(type === "textarea", box.height, card.width);
+  // A box drawn tightly around the letters would cut off larger text, so the
+  // element grows evenly above and below to keep the text where it was drawn,
+  // unless that would push it over the edge of the card.
+  const height =
+    type === "text"
+      ? Math.min(card.height, Math.max(box.height, fontSize * 1.2))
+      : box.height;
+  const y = clamp(
+    box.y - (height - box.height) / 2,
+    0,
+    Math.max(0, card.height - height),
+  );
+
+  const photoStyle: Partial<TemplateElement> =
+    type === "image"
+      ? {
+          borderRadius: Math.round(
+            (Math.min(box.width, box.height) * (box.cornerPercent ?? 0)) / 100,
+          ),
+          borderWidth: box.borderWidth ?? 0,
+          borderColor: box.borderColor ?? "#000000",
+        }
+      : {};
 
   return {
     id: `${field.id}-design-${box.id}`,
     fieldId: field.id,
     type,
     x: Math.round(box.x),
-    y: Math.round(box.y),
+    y: Math.round(y),
     width: Math.round(box.width),
-    height: Math.round(box.height),
+    height: Math.round(height),
     visible: true,
     zIndex,
     fontSize,
-    fontFamily: "Arial",
-    fontWeight: type === "text" ? "bold" : "400",
+    fontFamily: box.fontFamily ?? "Arial",
+    fontWeight: (box.isBold ?? isBoldByDefault(type)) ? "700" : "400",
+    fontStyle: box.isItalic ? "italic" : "normal",
     color: box.color,
-    textAlign: "left",
-    lineHeight: type === "text" ? box.height / fontSize : 1.3,
+    textAlign: box.textAlign ?? "left",
+    lineHeight: type === "text" ? height / fontSize : 1.3,
     objectFit: "cover",
+    ...photoStyle,
   };
 }
 
@@ -88,7 +135,7 @@ export function applyDesign(
       nextFields.push(field);
     }
     return clampElementToBounds(
-      createElement(box, field, index + 1, design.width),
+      createDesignElement(box, field, index + 1, design),
       design.width,
       design.height,
     );

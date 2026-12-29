@@ -187,6 +187,47 @@ async function spreadsheets(browser, fx) {
   });
 }
 
+// An hour later the organiser sends a corrected spreadsheet.
+async function correctedSpreadsheet(browser, fx) {
+  await mustRun("csv-updates-players", async () => {
+    const page = await open(browser);
+    await importCsv(page, fx.file("labels.csv"));
+    await page.setInputFiles("#bulk-photo-files", fx.photos.slice(6, 8));
+    await page.getByText(/Matched and updated/).waitFor({ timeout: 30000 });
+    const before = (await stored(page)).players;
+    // One location corrected, one handle in capitals with a cell emptied, the
+    // last player gone and a new one added.
+    const rows = handles.map(row).slice(0, -1);
+    rows[6][3] = "Portland, OR";
+    rows[7][0] = "PLAYER8";
+    rows[7][4] = "";
+    rows.push(row("Newcomer", COUNT));
+    await writeFile(fx.file("corrected.csv"), toCsv([labels, ...rows]));
+    const importAgain = async (choose) => {
+      await page.setInputFiles("#csv-file", fx.file("corrected.csv"));
+      await choose();
+      return (await stored(page)).players;
+    };
+    const after = await importAgain(async () => {
+      await page.getByRole("button", { name: /^Update 99 players and add 1/ }).click({ timeout: 3000 });
+      await page.getByText(/Updated 99 players and added 1/).waitFor({ timeout: 5000 });
+    });
+    const updated = after.length === COUNT + 1 && after[6].values.location === "Portland, OR" && after[100].values.handle === "Newcomer";
+    const kept = [6, 7].every((i) => after[i].id === before[i].id && before[i].values.playerPhoto &&
+      after[i].values.playerPhoto === before[i].values.playerPhoto) && after[7].values.achievement1 === "Top 8 Regionals";
+    const told = await page.getByText(/not in the file.*Player100/).count();
+    await page.getByRole("button", { name: /Undo/ }).click();
+    const undone = JSON.stringify((await stored(page)).players) === JSON.stringify(before);
+    const all = await importAgain(async () => {
+      await page.getByLabel(/Add all 100 as new players/).click();
+      await page.getByRole("button", { name: /^Import 100 players/ }).click();
+    });
+    goal("csv-updates-players", updated && kept && told && undone && all.length === COUNT * 2,
+      `corrected file: ${after.length} players, corrections arrived: ${updated}, photos and emptied cell kept: ${kept}, missing player named: ${!!told}, one undo restores: ${undone}, add all instead: ${all.length}`);
+    await page.context().close();
+  });
+}
+
 async function photosSurviveReload(browser, fx) {
   await mustRun("photos-survive-reload", async () => {
     const page = await open(browser);
@@ -405,6 +446,308 @@ async function sampleTextCovered(browser) {
   });
 }
 
+// Text in a design is rarely exactly as tall as the box drawn around it.
+async function textSizes(browser, fx) {
+  await mustRun("design-text-size", async () => {
+    const page = await open(browser);
+    await page.getByRole("button", { name: /Setup/ }).click();
+    await page.setInputFiles("#design-file", fx.file("background.png"));
+    const canvas = page.getByTestId("design-canvas");
+    await canvas.waitFor();
+    const draw = async (y1, y2) => {
+      const box = await canvas.boundingBox();
+      await page.mouse.move(box.x + box.width * 0.25, box.y + box.height * y1);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * 0.75, box.y + box.height * y2, { steps: 4 });
+      await page.mouse.up();
+    };
+    await draw(0.5, 0.55);
+    const size = page.getByLabel("Text size of box 1");
+    const automatic = await size.inputValue({ timeout: 2000 });
+    // Larger than the box: it has to stay in place without being cut off.
+    await size.fill("130");
+    const shown = await canvas.getByText("Handle", { exact: true })
+      .evaluate((el) => getComputedStyle(el).fontSize);
+    await draw(0.7, 0.75);
+    await page.getByLabel("Field for box 2").selectOption({ label: "Location" });
+    const second = page.getByLabel("Text size of box 2");
+    await second.fill("20");
+    // Emptying the size goes back to the automatic one.
+    await second.fill("");
+    await second.blur();
+    const reset = await second.inputValue();
+    await page.getByRole("button", { name: "Create template" }).click();
+    await canvas.waitFor({ state: "detached" });
+    const [handle, location] = (await stored(page)).template.elements;
+    // The design is 2000px tall, so the middle of the first box is at 1050.
+    const centered = Math.abs(handle.y + handle.height / 2 - 1050) <= 4;
+    goal("design-text-size", shown === "130px" && handle.fontSize === 130 && handle.height >= 150 &&
+      centered && Math.abs(Number(automatic) - 60) <= 3 && Math.abs(Number(reset) - 60) <= 3 &&
+      location.fontSize === Number(reset),
+      `automatic ${automatic}, shown ${shown}, saved ${handle.fontSize} in ${handle.height}px, centered: ${centered}, emptied: ${reset}`);
+    await page.context().close();
+  });
+}
+
+// The operator copies the look of the design while drawing, and sees it at once.
+async function boxStyles(browser, fx) {
+  await mustRun("design-box-style", async () => {
+    const page = await open(browser);
+    await page.getByRole("button", { name: /Setup/ }).click();
+    await page.setInputFiles("#design-file", fx.file("background.png"));
+    const canvas = page.getByTestId("design-canvas");
+    await canvas.waitFor();
+    const draw = async (x1, y1, x2, y2) => {
+      const box = await canvas.boundingBox();
+      await page.mouse.move(box.x + box.width * x1, box.y + box.height * y1);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width * x2, box.y + box.height * y2, { steps: 4 });
+      await page.mouse.up();
+    };
+    await draw(0.25, 0.5, 0.75, 0.6);
+    await page.getByLabel("Font of box 1").selectOption("Georgia", { timeout: 2000 });
+    await page.getByRole("button", { name: "Bold in box 1" }).click();
+    await page.getByRole("button", { name: "Italic in box 1" }).click();
+    await page.getByLabel("Alignment of box 1").selectOption("center");
+    await draw(0.1, 0.1, 0.5, 0.4);
+    await page.getByLabel("Field for box 2").selectOption({ label: "Player Photo" });
+    await page.getByLabel("Rounded corners of box 2").fill("10");
+    // Ctrl+Z while typing a number undoes the typing, not a box.
+    await page.getByLabel("Border of box 2").fill("40");
+    await page.keyboard.press("Control+z");
+    const boxesAfterTyping = await page.getByRole("button", { name: /Delete box/ }).count();
+    await page.getByLabel("Border of box 2").fill("4", { timeout: 2000 });
+    // Two text boxes with different fonts: the next one takes the font chosen last.
+    await draw(0.6, 0.8, 0.9, 0.85);
+    await page.getByLabel("Font of box 3").selectOption("Verdana");
+    await page.getByLabel("Font of box 1").selectOption("Tahoma");
+    await page.getByLabel("Font of box 1").selectOption("Georgia");
+    await page.getByRole("button", { name: "Delete box 3" }).click();
+    await draw(0.6, 0.8, 0.9, 0.85);
+    const lastChosen = await page.getByLabel("Font of box 3").inputValue();
+    await page.getByRole("button", { name: "Delete box 3" }).click();
+    // A box drawn later starts with the same font.
+    await draw(0.25, 0.7, 0.75, 0.75);
+    await page.getByLabel("Field for box 3").selectOption({ label: "Location" });
+    const sample = await canvas.getByText("Handle", { exact: true }).evaluate((el) => {
+      const style = getComputedStyle(el);
+      return `${style.fontFamily} ${style.fontStyle} ${style.fontWeight} ${style.textAlign}`;
+    });
+    // Ctrl+Z right after a style control still takes back the last box only.
+    await draw(0.6, 0.1, 0.9, 0.2);
+    await page.getByLabel("Cover what is under box 4").click();
+    await page.keyboard.press("Control+z");
+    const boxes = await page.getByRole("button", { name: /Delete box/ }).count();
+    await page.getByRole("button", { name: "Create template" }).click();
+    await canvas.waitFor({ state: "detached" });
+    const [handle, photo, location] = (await stored(page)).template.elements;
+    const font = (e) => `${e.fontFamily} ${e.fontStyle} ${e.fontWeight} ${e.textAlign}`;
+    // The photo box is 640x600, so 10% is about 60.
+    const rounded = Math.abs(photo.borderRadius - 60) <= 3 && photo.borderWidth === 4;
+    goal("design-box-style", sample === "Georgia italic 400 center" && font(handle) === sample &&
+      font(location) === "Georgia italic 700 left" && rounded && boxes === 3 &&
+      boxesAfterTyping === 2 && lastChosen === "Georgia",
+      `shown: ${sample}, saved: ${font(handle)}, next box: ${font(location)}, photo corners ${photo.borderRadius} border ${photo.borderWidth}, boxes after Ctrl+Z: ${boxesAfterTyping}/2 and ${boxes}/3`);
+    await page.context().close();
+  });
+}
+
+// A box drawn lower than its text must not cut off the bottom of the letters.
+async function lowBoxes(browser) {
+  await mustRun("low-box-shows-letters", async () => {
+    const first = await open(browser);
+    const event = await stored(first);
+    await first.context().close();
+    const field = (id) => event.template.elements.find((e) => e.fieldId === id);
+    const values = { handle: "Egypt", pronouns: "gypsy", location: "Egypt", achievement1: "Top 8 Regionals", funFact: "Egypt" };
+    event.players = [{ id: "one", values }];
+    event.selectedPlayerId = "one";
+    const black = { color: "#000000", backgroundColor: "#ffffff", backgroundOpacity: 1 };
+    Object.assign(field("handle"), black, { height: 30, fontSize: 36 });
+    Object.assign(field("funFact"), black, { height: 24, fontSize: 30, padding: 0, borderWidth: 0, borderRadius: 0 });
+    const page = await open(browser, ([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(event)]);
+    await page.getByTestId("card-preview").waitFor();
+    const [d] = await Promise.all([page.waitForEvent("download", { timeout: 30000 }),
+      page.getByRole("button", { name: /Export Current Card/ }).click()]);
+    const card = await readFile(await d.path());
+    await writeFile(path.join(DIR, "low.png"), card);
+    // Letters that are cut off still have ink in the last rows of the box.
+    const inkAtEdge = async ({ x, y, width, height }) => {
+      const px = await sharp(card).extract({ left: x * 2, top: (y + height) * 2 - 2, width: width * 2, height: 2 })
+        .greyscale().raw().toBuffer();
+      return px.filter((v) => v < 128).length;
+    };
+    const [handle, story] = [await inkAtEdge(field("handle")), await inkAtEdge(field("funFact"))];
+    const sizes = await page.getByTestId("card-preview").evaluate((preview) =>
+      [...preview.querySelectorAll("div")].filter((el) => !el.children.length && el.textContent)
+        .map((el) => [el.textContent, parseFloat(getComputedStyle(el).fontSize), getComputedStyle(el).lineHeight]));
+    // The boxes of the default template are fine and keep their look.
+    const same = sizes.some(([t, s, l]) => t === "gypsy" && s === 14 && l === "21px") &&
+      sizes.some(([t, s, l]) => t === "Top 8 Regionals" && s === 16 && l === "24px");
+    const large = sizes[0][1] >= 25;
+    goal("low-box-shows-letters", handle === 0 && story === 0 && same && large,
+      `ink at the bottom edge: handle ${handle}, story ${story}, handle at ${sizes[0][1].toFixed(1)} of 36px, default boxes unchanged: ${same}`);
+    await page.context().close();
+  });
+}
+
+// One player in a hundred has a very long name or story. It must not be cut off.
+async function longTextFits(browser) {
+  await mustRun("long-text-fits", async () => {
+    const first = await open(browser);
+    const event = await stored(first);
+    await first.context().close();
+    const story = Array.from({ length: 9 }, (_, i) => `Line ${i + 1} of a long story`).join("\n");
+    event.players = [
+      { id: "short", values: { handle: "Ace", location: "Seattle", achievement1: "Top 8", funFact: "Coffee" } },
+      { id: "long", values: { handle: "AVeryLongGamerTagThatWillNotFitOnTheCard2026",
+        location: "A small town with a remarkably long name, somewhere in the north of Washington State",
+        achievement1: "Won the regional championship twice and finished in the top eight of the world finals",
+        funFact: story } },
+    ];
+    event.selectedPlayerId = "short";
+    // Room for two lines: text that wraps and fits has to keep its size.
+    Object.assign(event.template.elements.find((e) => e.fieldId === "achievement1"), { height: 84, zIndex: 3 });
+    const page = await open(browser, ([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(event)]);
+    // The size of each text, and whether any of it is outside its box.
+    const measure = () => page.getByTestId("card-preview").evaluate((preview) => {
+      const texts = {};
+      const walker = document.createTreeWalker(preview, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      while (walker.nextNode()) {
+        const text = walker.currentNode;
+        const box = text.parentElement.parentElement.getBoundingClientRect();
+        range.selectNodeContents(text);
+        const rects = [...range.getClientRects()];
+        const key = text.data.slice(0, 5);
+        texts[key] = {
+          size: parseFloat(getComputedStyle(text.parentElement).fontSize),
+          cut: Math.max(...rects.map((r) => r.right)) > box.right + 1 ||
+            Math.max(...rects.map((r) => (r.top + r.bottom) / 2)) > box.bottom,
+        };
+      }
+      return texts;
+    });
+    const short = await measure();
+    // Which players to shorten, known before exporting. The location also
+    // shrinks, but stays readable, so it is not listed.
+    const list = page.getByTestId("tiny-text-list");
+    await list.waitFor({ timeout: 3000 }).catch(() => {});
+    const listed = (await list.count()) ? await list.locator("li").allInnerTexts() : [];
+    await page.getByText("AVeryLong", { exact: false }).first().click();
+    await page.getByTestId("card-preview").getByText("AVeryLong", { exact: false }).waitFor({ timeout: 5000 });
+    const long = await measure();
+    const cut = Object.keys(long).filter((key) => long[key].cut);
+    const kept = short["Ace"].size === 36 && short["Seatt"].size === 18 && short["Coffe"].size === 16 &&
+      long["Won t"].size === 16;
+    // The ZIP is rendered separately, so it has to shrink the text in the same way.
+    const download = async (name) => {
+      const [d] = await Promise.all([page.waitForEvent("download", { timeout: 30000 }),
+        page.getByRole("button", { name }).click()]);
+      return readFile(await d.path());
+    };
+    const single = await download(/Export Current Card/);
+    const zip = await JSZip.loadAsync(await download(/Export All Cards/));
+    const zipped = await zip.file(/AVeryLong/)[0].async("nodebuffer");
+    const [a, b] = await Promise.all([single, zipped].map((f) => sharp(f).removeAlpha().raw().toBuffer()));
+    await writeFile(path.join(DIR, "long.png"), zipped);
+    goal("long-text-fits", !cut.length && kept && a.equals(b),
+      `cut off: ${cut.join(", ") || "nothing"}, text that fits keeps its size: ${kept}, handle at ${long["AVery"].size}px, ZIP same as single: ${a.equals(b)}`);
+    // Shortening the text takes the player off the list.
+    await page.locator("#funFact").fill("Short story");
+    await page.getByRole("button", { name: "Update Player" }).click();
+    const gone = await list.waitFor({ state: "detached", timeout: 3000 }).then(() => true, () => false);
+    goal("tiny-text-listed", listed.length === 1 && listed[0].includes("AVeryLong") &&
+      listed[0].includes("Fun Fact") && !listed[0].includes("Location") && gone,
+      `listed: ${listed.join(" | ") || "nothing"}, gone after shortening: ${gone}`);
+    await page.context().close();
+  });
+}
+
+// From the list of unreadable text straight to the text to shorten, also when
+// several players have the same handle or none.
+async function openTinyText(browser) {
+  await mustRun("tiny-text-opens-player", async () => {
+    const first = await open(browser);
+    const event = await stored(first);
+    await first.context().close();
+    const story = (name) => [name, ...Array(9).fill("a line of a long story")].join("\n");
+    event.players = [
+      { id: "ok", values: { handle: "Ace", funFact: "Coffee" } },
+      { id: "twin1", values: { handle: "Twin", funFact: story("First") } },
+      { id: "twin2", values: { handle: "Twin", funFact: story("Second") } },
+      { id: "nameless", values: { handle: "", funFact: story("Third") } },
+      { id: "unique", values: { handle: "Solo", funFact: story("Fourth") } },
+    ];
+    event.selectedPlayerId = "ok";
+    const page = await open(browser, ([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(event)]);
+    const items = page.getByTestId("tiny-text-list").locator("li");
+    await items.first().waitFor({ timeout: 5000 });
+    const texts = await items.allInnerTexts();
+    await items.nth(1).getByRole("button").click({ timeout: 2000 });
+    const story2 = page.locator("#funFact");
+    await page.waitForTimeout(200);
+    const opened = (await story2.inputValue()).startsWith("Second");
+    const focused = await story2.evaluate((el) => el === document.activeElement);
+    const shown = (await page.getByTestId("card-preview").innerText()).includes("Second");
+    const distinct = new Set(texts).size === 4 && texts[0].includes("2") && texts[1].includes("3") &&
+      texts[2].includes("4") && texts[3] === "Solo: Fun Fact";
+    goal("tiny-text-opens-player", opened && focused && shown && distinct,
+      `form opened: ${opened}, cursor in the text: ${focused}, preview shown: ${shown}, list: ${texts.join(" | ")}`);
+    await page.context().close();
+  });
+}
+
+// The operator is interrupted while typing and clicks something else.
+async function typedTextIsKept(browser) {
+  await mustRun("typed-text-is-kept", async () => {
+    const first = await open(browser);
+    const event = await stored(first);
+    await first.context().close();
+    event.players = ["Ace", "Bee"].map((handle) => ({ id: handle, values: { handle, location: "Seattle" } }));
+    event.selectedPlayerId = "Ace";
+    delete event.id; // An event file written or edited by hand may not have one.
+    const page = await open(browser, ([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(event)]);
+    page.removeAllListeners("dialog");
+    let answer = false;
+    const asked = [];
+    page.on("dialog", (d) => { asked.push(d.type()); return answer ? d.accept() : d.dismiss(); });
+    const row = (handle) => page.locator("div.cursor-pointer").filter({ hasText: handle });
+    const value = (id) => page.locator(`#${id}`).inputValue();
+    const steps = {};
+    await row("Ace").click();
+    await row("Bee").click();
+    steps["no question without changes"] = asked.length === 0 && (await value("handle")) === "Bee";
+    await page.locator("#location").fill("Portland");
+    await row("Ace").click();
+    steps["asks before another player"] = asked.length === 1 && (await value("location")) === "Portland" && (await value("handle")) === "Bee";
+    await page.getByRole("button", { name: /Setup/ }).click();
+    await page.getByRole("button", { name: /Players & Export/ }).click();
+    steps["other tab and back"] = (await value("location")) === "Portland" && (await value("handle")) === "Bee";
+    await stored(page);
+    await page.close({ runBeforeUnload: true });
+    for (let i = 0; i < 20 && !asked.includes("beforeunload"); i++) await new Promise((r) => setTimeout(r, 100));
+    steps["asks before closing"] = asked.includes("beforeunload");
+    await page.getByRole("button", { name: "Update Player" }).click();
+    asked.length = 0;
+    answer = true;
+    await page.locator("#handle").fill("Newcomer");
+    await row("Ace").click();
+    steps["discards when told to"] = asked.length === 1 && (await value("handle")) === "Ace";
+    // Deleting the player in the form must not swallow the next one typed.
+    await page.locator("#location").fill("Nowhere");
+    await row("Ace").getByTitle("Delete player").click();
+    steps["empty form after deleting"] = (await value("location")) === "";
+    await page.locator("#handle").fill("Cat");
+    await page.getByRole("button", { name: "Add Player" }).click();
+    const players = (await stored(page)).players.map((p) => `${p.values.handle} ${p.values.location}`).join(", ");
+    steps["saved"] = players === "Bee Portland, Cat ";
+    const failed = Object.keys(steps).filter((k) => !steps[k]);
+    goal("typed-text-is-kept", !failed.length, `failed: ${failed.join(", ") || "nothing"}, players: ${players}`);
+    await page.context().close();
+  });
+}
+
 async function zipMatchesPreview(browser, fx) {
   await mustRun("zip-matches-single-export", async () => {
     const first = await open(browser);
@@ -524,9 +867,9 @@ try {
   if (!up) throw new Error("server did not start");
   stamp("server ready");
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
-  await Promise.all([spreadsheets(browser, fx), photosSurviveReload(browser, fx),
+  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
-    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), zipMatchesPreview(browser, fx)]);
+    designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {
   broke = true;
   console.error("SIMULATION BROKE:", error);

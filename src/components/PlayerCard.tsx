@@ -29,7 +29,7 @@ const PlayerCard = forwardRef<HTMLDivElement, PlayerCardProps>(
           .sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0))
           .map((element) => (
             <div key={element.id} style={getElementBoxStyle(element)}>
-              <CardElementContent element={element} player={player} />
+              <CardElementContent element={element} player={player} fitText />
             </div>
           ))}
       </div>

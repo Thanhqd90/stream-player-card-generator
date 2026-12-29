@@ -8,26 +8,46 @@ import {
   readCsv,
   SKIP_COLUMN,
 } from "../utils/csv";
+import { mergePlayers } from "../utils/mergePlayers";
 import { Player, FieldDefinition } from "../types/player";
 import { themeClasses } from "../utils/themeClasses";
 
 interface CsvImporterProps {
+  players: Player[];
   fields: FieldDefinition[];
+  /** Adds these players. */
   onImportPlayers: (players: Player[], fields: FieldDefinition[]) => void;
+  /** Replaces the whole player list. */
+  onUpdatePlayers: (players: Player[], fields: FieldDefinition[]) => void;
 }
 
+const MAX_NAMES = 10;
+const countPlayers = (count: number) =>
+  `${count} player${count === 1 ? "" : "s"}`;
+const listNames = (names: string[]) =>
+  names.slice(0, MAX_NAMES).join(", ") +
+  (names.length > MAX_NAMES ? ` and ${names.length - MAX_NAMES} more` : "");
+
 const CsvImporter: React.FC<CsvImporterProps> = ({
+  players: existingPlayers,
   fields,
   onImportPlayers,
+  onUpdatePlayers,
 }) => {
   const [isImporting, setIsImporting] = useState(false);
   const [importMessage, setImportMessage] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  // A file with columns that match no field, waiting for the operator.
+  // A file with columns that match no field, or with players that are already
+  // in the event, waiting for the operator.
   const [pendingTable, setPendingTable] = useState<CsvTable | null>(null);
   const [choices, setChoices] = useState<ColumnTargets>({});
+  const [addsAll, setAddsAll] = useState(false);
 
-  const importTable = (table: CsvTable, targets: ColumnTargets) => {
+  const importTable = (
+    table: CsvTable,
+    targets: ColumnTargets,
+    updatesExisting: boolean,
+  ) => {
     const result = createPlayersFromCsv(table, targets, fields);
     const { players, skippedRows } = result;
     if (players.length === 0) {
@@ -37,12 +57,24 @@ const CsvImporter: React.FC<CsvImporterProps> = ({
       return;
     }
 
-    onImportPlayers(players, result.fields);
+    const merge = updatesExisting
+      ? mergePlayers(existingPlayers, players)
+      : null;
+    if (merge) onUpdatePlayers(merge.players, result.fields);
+    else onImportPlayers(players, result.fields);
     setPendingTable(null);
     const newFields = result.fields.slice(fields.length);
     setImportMessage(
       [
-        `Successfully imported ${players.length} player${players.length === 1 ? "" : "s"}.`,
+        merge
+          ? `Updated ${countPlayers(merge.updated)} and added ${merge.added}.`
+          : `Successfully imported ${countPlayers(players.length)}.`,
+        merge &&
+          merge.ambiguous.length > 0 &&
+          `Not changed, because several players share this handle: ${listNames(merge.ambiguous)}. Edit them by hand.`,
+        merge &&
+          merge.notInImport.length > 0 &&
+          `${countPlayers(merge.notInImport.length)} not in the file ${merge.notInImport.length === 1 ? "was" : "were"} kept: ${listNames(merge.notInImport.map(({ values }) => values.handle || "Unnamed Player"))}.`,
         newFields.length > 0 &&
           `New fields: ${newFields.map((field) => field.label).join(", ")}. Add them to the card in the Template Editor.`,
         skippedRows > 0 &&
@@ -71,6 +103,17 @@ const CsvImporter: React.FC<CsvImporterProps> = ({
     (field) => field.required && !usedFieldIds.includes(field.id),
   );
 
+  // What an update would do with the columns as chosen now.
+  const preview =
+    pendingTable && missingFields.length === 0
+      ? mergePlayers(
+          existingPlayers,
+          createPlayersFromCsv(pendingTable, targets, fields).players,
+        )
+      : null;
+  const knownCount = preview ? preview.updated + preview.ambiguous.length : 0;
+  const updatesExisting = knownCount > 0 && !addsAll;
+
   const handleFileSelect = async (
     event: React.ChangeEvent<HTMLInputElement>,
   ) => {
@@ -81,6 +124,7 @@ const CsvImporter: React.FC<CsvImporterProps> = ({
     setImportMessage(null);
     setPendingTable(null);
     setChoices({});
+    setAddsAll(false);
 
     try {
       const table = readCsv(await file.text());
@@ -91,8 +135,14 @@ const CsvImporter: React.FC<CsvImporterProps> = ({
           (field) =>
             !field.required || Object.values(known).includes(field.id),
         );
-      if (isComplete) {
-        importTable(table, known);
+      const hasKnownPlayers =
+        isComplete &&
+        mergePlayers(
+          existingPlayers,
+          createPlayersFromCsv(table, known, fields).players,
+        ).notInImport.length < existingPlayers.length;
+      if (isComplete && !hasKnownPlayers) {
+        importTable(table, known, false);
       } else {
         setPendingTable(table);
       }
@@ -191,10 +241,12 @@ const CsvImporter: React.FC<CsvImporterProps> = ({
 
         {pendingTable && (
           <div className="space-y-3 rounded-md border border-slate-200 p-3 dark:border-slate-700">
-            <p className={`text-sm ${themeClasses.label}`}>
-              {Object.keys(matched).length} of {pendingTable.headers.length}{" "}
-              columns match your fields. Choose what to do with the others:
-            </p>
+            {unmatchedHeaders.length > 0 && (
+              <p className={`text-sm ${themeClasses.label}`}>
+                {Object.keys(matched).length} of {pendingTable.headers.length}{" "}
+                columns match your fields. Choose what to do with the others:
+              </p>
+            )}
             {unmatchedHeaders.map((header) => {
               const example = pendingTable.rows
                 .map((row) => row[header]?.trim())
@@ -242,15 +294,51 @@ const CsvImporter: React.FC<CsvImporterProps> = ({
                 {missingFields.map((field) => field.label).join(", ")}
               </p>
             )}
+            {preview && knownCount > 0 && (
+              <fieldset className={`space-y-2 text-sm ${themeClasses.label}`}>
+                <legend className="mb-2 font-medium">
+                  {knownCount === 1
+                    ? "1 handle in this file is"
+                    : `${knownCount} handles in this file are`}{" "}
+                  already in the event.
+                </legend>
+                <label className="flex gap-2">
+                  <input
+                    type="radio"
+                    name="csv-known-players"
+                    checked={!addsAll}
+                    onChange={() => setAddsAll(false)}
+                  />
+                  <span>
+                    Update them and add the others
+                    <span className={`block ${themeClasses.muted}`}>
+                      Photos stay, and empty cells change nothing.
+                    </span>
+                  </span>
+                </label>
+                <label className="flex gap-2">
+                  <input
+                    type="radio"
+                    name="csv-known-players"
+                    checked={addsAll}
+                    onChange={() => setAddsAll(true)}
+                  />
+                  Add all {pendingTable.rows.length} as new players
+                </label>
+              </fieldset>
+            )}
             <div className="flex gap-3">
               <button
                 type="button"
-                onClick={() => importTable(pendingTable, targets)}
+                onClick={() =>
+                  importTable(pendingTable, targets, updatesExisting)
+                }
                 disabled={missingFields.length > 0}
                 className={`rounded px-4 py-2 text-sm disabled:cursor-not-allowed disabled:opacity-50 ${themeClasses.button.primary}`}
               >
-                Import {pendingTable.rows.length} player
-                {pendingTable.rows.length === 1 ? "" : "s"}
+                {preview && updatesExisting
+                  ? `Update ${countPlayers(preview.updated)} and add ${preview.added}`
+                  : `Import ${countPlayers(pendingTable.rows.length)}`}
               </button>
               <button
                 type="button"
@@ -292,8 +380,7 @@ const CsvImporter: React.FC<CsvImporterProps> = ({
         {importMessage && (
           <div
             className={`p-3 rounded-md ${
-              importMessage.includes("failed") ||
-              importMessage.includes("error")
+              importMessage.startsWith("Import failed")
                 ? "bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-800"
                 : "bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300 border border-green-200 dark:border-green-800"
             }`}

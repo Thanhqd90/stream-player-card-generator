@@ -1,6 +1,7 @@
 import React from "react";
 import { TemplateElement } from "../types/template";
 import { Player } from "../types/player";
+import FittedText from "../components/FittedText";
 
 export const applyOpacityToColor = (
   color?: string,
@@ -113,12 +114,15 @@ interface CardElementContentProps {
   player?: Player | null;
   /** Render generic placeholder content instead of real/empty data. */
   placeholder?: boolean;
+  /** Shrink text that is too long for its box, as on the finished card. */
+  fitText?: boolean;
 }
 
 export const CardElementContent: React.FC<CardElementContentProps> = ({
   element,
   player,
   placeholder,
+  fitText,
 }) => {
   if (element.type === "shape") {
     // Fill/stroke/radius are already applied via getElementBoxStyle - a
@@ -157,6 +161,12 @@ export const CardElementContent: React.FC<CardElementContentProps> = ({
       ? "Sample\nText"
       : "Sample Text"
     : getElementDisplayValue(element, player);
+
+  if (fitText) {
+    return (
+      <FittedText isLongText={element.type === "textarea"}>{value}</FittedText>
+    );
+  }
 
   return (
     <div

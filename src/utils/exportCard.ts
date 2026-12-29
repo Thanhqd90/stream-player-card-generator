@@ -13,6 +13,8 @@ async function waitForDocumentFonts(): Promise<void> {
   }
 
   await document.fonts.ready;
+  // Let the card fit its text again if a font has just arrived.
+  await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 async function waitForImagesToLoad(element: HTMLElement): Promise<void> {

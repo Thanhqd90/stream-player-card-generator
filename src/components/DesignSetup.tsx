@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { FieldDefinition } from "../types/player";
+import { ImportedFont } from "../types/event";
 import { CardTemplate } from "../types/template";
 import { createDefaultEvent } from "../utils/defaultEvent";
 import {
@@ -8,18 +9,33 @@ import {
   getCoverArea,
   readableOn,
 } from "../utils/designCover";
-import { applyDesign, Design, DesignBox } from "../utils/designTemplate";
+import {
+  applyDesign,
+  createDesignElement,
+  Design,
+  DesignBox,
+  isBoldByDefault,
+  MAX_FONT_SIZE,
+  MIN_FONT_SIZE,
+} from "../utils/designTemplate";
+import { BUILTIN_FONTS } from "../utils/fonts";
+import { CardElementContent, getElementBoxStyle } from "../utils/renderCardElement";
 import { MAX_CARD_SIDE } from "../utils/templateSize";
 import { themeClasses } from "../utils/themeClasses";
 
 const MIN_BOX_SIZE = 20;
 const NO_FIELD = "no-field";
+const SAMPLE_PHOTO = `data:image/svg+xml,${encodeURIComponent(
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" fill="#94a3b8"/><circle cx="50" cy="38" r="17" fill="#e2e8f0"/><path d="M15 100a35 35 0 0 1 70 0z" fill="#e2e8f0"/></svg>',
+)}`;
 
 interface DrawnBox extends Omit<DesignBox, "color"> {
   /** Only hides part of the design, without putting a field there. */
   isCoverOnly: boolean;
   isCovered: boolean;
   coverColor: string;
+  /** The design's own color inside the box, for when it is not covered. */
+  innerColor: string;
   /** Set once the operator picks a color, so it is no longer chosen for them. */
   hasOwnColor: boolean;
 }
@@ -27,6 +43,7 @@ interface DrawnBox extends Omit<DesignBox, "color"> {
 interface DesignSetupProps {
   fields: FieldDefinition[];
   template: CardTemplate;
+  fonts: ImportedFont[];
   onApply: (result: {
     fields: FieldDefinition[];
     template: CardTemplate;
@@ -56,9 +73,36 @@ const hasOwnTemplate = (template: CardTemplate) =>
   JSON.stringify(template.elements) !==
     JSON.stringify(createDefaultEvent().template.elements);
 
+// Keeps what is being typed until the field is left, so it can be emptied and
+// retyped. Leaving it empty goes back to the automatic size.
+const TextSizeInput: React.FC<{
+  label: string;
+  size: number;
+  onChange: (size: number | undefined) => void;
+}> = ({ label, size, onChange }) => {
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <input
+      type="number"
+      aria-label={label}
+      title="Text size in pixels. Empty it for the automatic size."
+      min={MIN_FONT_SIZE}
+      max={MAX_FONT_SIZE}
+      value={typed ?? size}
+      onChange={(e) => {
+        setTyped(e.target.value);
+        onChange(Number(e.target.value) || undefined);
+      }}
+      onBlur={() => setTyped(null)}
+      className={`w-16 rounded px-2 py-1 ${themeClasses.input}`}
+    />
+  );
+};
+
 const DesignSetup: React.FC<DesignSetupProps> = ({
   fields,
   template,
+  fonts,
   onApply,
 }) => {
   const [design, setDesign] = useState<Design | null>(null);
@@ -66,6 +110,11 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
   const [drawing, setDrawing] = useState<Area | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [shownWidth, setShownWidth] = useState(0);
+  // Most designs use one font, so new boxes start with the last one chosen.
+  const [lastFont, setLastFont] = useState<
+    Pick<DrawnBox, "fontFamily" | "isItalic">
+  >({});
   const canvasRef = useRef<HTMLDivElement>(null);
   const startRef = useRef<{ x: number; y: number } | null>(null);
   const pixelsRef = useRef<CanvasRenderingContext2D | null>(null);
@@ -73,13 +122,30 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
   // While the dialog is open, Ctrl+Z takes back the last box. Without this, the
   // app-wide undo would silently revert work behind the dialog.
   const isOpen = design !== null;
+
+  // The samples are drawn at card size and scaled to the design as shown.
+  useEffect(() => {
+    if (!isOpen || !canvasRef.current) return;
+    const observer = new ResizeObserver(([entry]) =>
+      setShownWidth(entry.contentRect.width),
+    );
+    observer.observe(canvasRef.current);
+    return () => observer.disconnect();
+  }, [isOpen]);
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
       const key = e.key.toLowerCase();
       if (!(e.ctrlKey || e.metaKey) || (key !== "z" && key !== "y")) return;
       e.stopPropagation();
-      if ((e.target as HTMLElement).tagName === "INPUT") return;
+      const target = e.target as HTMLElement;
+      if (
+        target instanceof HTMLInputElement &&
+        ["text", "number"].includes(target.type)
+      ) {
+        return;
+      }
       e.preventDefault();
       if (key === "z" && !e.shiftKey) setBoxes((prev) => prev.slice(0, -1));
     };
@@ -182,22 +248,51 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
         isCoverOnly: false,
         isCovered: color !== null,
         coverColor: color ?? "#ffffff",
+        innerColor: color ?? "#ffffff",
         hasOwnColor: false,
+        ...lastFont,
       },
     ]);
   };
 
-  const isPhoto = (box: DrawnBox) =>
-    !box.isCoverOnly &&
-    (fields.find((field) => field.id === box.fieldId)?.type ?? box.type) ===
-      "image";
+  const fieldOf = (box: DrawnBox) =>
+    fields.find((field) => field.id === box.fieldId);
+  const typeOf = (box: DrawnBox) => fieldOf(box)?.type ?? box.type;
+  const isPhoto = (box: DrawnBox) => !box.isCoverOnly && typeOf(box) === "image";
+  const textColor = (box: DrawnBox) =>
+    readableOn(box.isCovered ? box.coverColor : box.innerColor);
+
+  const fontNames = Array.from(
+    new Set([...BUILTIN_FONTS, ...fonts.map((font) => font.name)]),
+  );
+
+  const elementOf = (box: DrawnBox, label: string) =>
+    createDesignElement(
+      { ...box, color: textColor(box) },
+      { id: box.id, label, type: typeOf(box) },
+      0,
+      design!,
+    );
+
+  const applyFontToAll = ({ fontFamily, isItalic }: DrawnBox) => {
+    setLastFont({ fontFamily, isItalic });
+    setBoxes(boxes.map((box) => ({ ...box, fontFamily, isItalic })));
+  };
 
   const cancelDrawing = () => {
     startRef.current = null;
     setDrawing(null);
   };
 
-  const updateBox = (id: string, updates: Partial<DrawnBox>) =>
+  const updateBox = (id: string, updates: Partial<DrawnBox>) => {
+    if ("fontFamily" in updates || "isItalic" in updates) {
+      const box = boxes.find((candidate) => candidate.id === id);
+      setLastFont({
+        fontFamily: box?.fontFamily,
+        isItalic: box?.isItalic,
+        ...updates,
+      });
+    }
     setBoxes(
       boxes.map((box) => {
         if (box.id !== id) return box;
@@ -211,6 +306,7 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
         return next;
       }),
     );
+  };
 
   // The design with everything under the covered boxes painted over.
   const createCoveredDesign = (source: Design): Design => {
@@ -233,6 +329,7 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
   const close = () => {
     setDesign(null);
     setBoxes([]);
+    setLastFont({});
     pixelsRef.current = null;
   };
 
@@ -257,19 +354,12 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
     }
     const fieldBoxes = boxes
       .filter((box) => !box.isCoverOnly)
-      .map((box) => ({
-        ...box,
-        color: readableOn(
-          box.isCovered
-            ? box.coverColor
-            : (findBackgroundColor(pixelsRef.current!, box, false) ?? "#ffffff"),
-        ),
-      }));
+      .map((box) => ({ ...box, color: textColor(box) }));
     onApply(
       applyDesign(fields, template, createCoveredDesign(design), fieldBoxes),
     );
     setMessage(
-      `Template created: ${design.width} × ${design.height}px with ${fieldBoxes.length} ${fieldBoxes.length === 1 ? "element" : "elements"}. Fine-tune fonts and positions in the Template Editor.`,
+      `Template created: ${design.width} × ${design.height}px with ${fieldBoxes.length} ${fieldBoxes.length === 1 ? "element" : "elements"}. Fine-tune sizes and positions in the Template Editor.`,
     );
     close();
   };
@@ -354,13 +444,39 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
                       }}
                     />
                   ))}
+                {/* What each box will look like, drawn like the real card */}
+                <div
+                  className="pointer-events-none absolute left-0 top-0 origin-top-left"
+                  style={{
+                    width: design.width,
+                    height: design.height,
+                    transform: `scale(${shownWidth / design.width})`,
+                  }}
+                >
+                  {boxes
+                    .filter((box) => !box.isCoverOnly)
+                    .map((box) => {
+                      const label =
+                        fieldOf(box)?.label ?? (box.name.trim() || "New field");
+                      const element = elementOf(box, label);
+                      const value = isPhoto(box) ? SAMPLE_PHOTO : label;
+                      return (
+                        <div key={box.id} style={getElementBoxStyle(element)}>
+                          <CardElementContent
+                            element={element}
+                            player={{ id: "sample", values: { [box.id]: value } }}
+                          />
+                        </div>
+                      );
+                    })}
+                </div>
                 {boxes.map((box, index) => (
                   <div
                     key={box.id}
                     className="pointer-events-none absolute border-2 border-blue-500"
                     style={percentStyle(box)}
                   >
-                    <span className="absolute left-0 top-0 bg-blue-600 px-1 text-xs font-bold text-white">
+                    <span className="absolute bottom-full left-0 bg-blue-600 px-1 text-xs font-bold text-white">
                       {index + 1}
                     </span>
                   </div>
@@ -453,6 +569,136 @@ const DesignSetup: React.FC<DesignSetupProps> = ({
                           <option value="textarea">Long text</option>
                           <option value="image">Photo</option>
                         </select>
+                      </div>
+                    )}
+                    {!box.isCoverOnly && !isPhoto(box) && (
+                      <div className="flex flex-wrap items-center gap-2 text-sm">
+                        <select
+                          aria-label={`Font of box ${index + 1}`}
+                          value={box.fontFamily ?? "Arial"}
+                          onChange={(e) =>
+                            updateBox(box.id, { fontFamily: e.target.value })
+                          }
+                          className={`min-w-0 flex-1 rounded px-2 py-1 ${themeClasses.input}`}
+                        >
+                          {fontNames.map((name) => (
+                            <option key={name} value={name}>
+                              {name}
+                            </option>
+                          ))}
+                        </select>
+                        {(
+                          [
+                            ["Bold", "isBold", "font-bold"],
+                            ["Italic", "isItalic", "italic"],
+                          ] as const
+                        ).map(([name, key, className]) => {
+                          const isOn =
+                            box[key] ??
+                            (key === "isBold" && isBoldByDefault(typeOf(box)));
+                          return (
+                            <button
+                              key={key}
+                              type="button"
+                              aria-label={`${name} in box ${index + 1}`}
+                              aria-pressed={isOn}
+                              onClick={() => updateBox(box.id, { [key]: !isOn })}
+                              className={`h-7 w-7 rounded ${className} ${isOn ? "bg-blue-600 text-white" : themeClasses.button.secondary}`}
+                            >
+                              {name[0]}
+                            </button>
+                          );
+                        })}
+                        <select
+                          aria-label={`Alignment of box ${index + 1}`}
+                          value={box.textAlign ?? "left"}
+                          onChange={(e) =>
+                            updateBox(box.id, {
+                              textAlign: e.target.value as DesignBox["textAlign"],
+                            })
+                          }
+                          className={`rounded px-1 py-1 ${themeClasses.input}`}
+                        >
+                          <option value="left">Left</option>
+                          <option value="center">Center</option>
+                          <option value="right">Right</option>
+                        </select>
+                        <label
+                          className={`flex items-center gap-2 ${themeClasses.label}`}
+                        >
+                          Size (px)
+                          <TextSizeInput
+                            label={`Text size of box ${index + 1}`}
+                            size={elementOf(box, "").fontSize!}
+                            onChange={(fontSize) =>
+                              updateBox(box.id, { fontSize })
+                            }
+                          />
+                        </label>
+                        {boxes.some(
+                          (other) =>
+                            !other.isCoverOnly &&
+                            !isPhoto(other) &&
+                            ((other.fontFamily ?? "Arial") !==
+                              (box.fontFamily ?? "Arial") ||
+                              !!other.isItalic !== !!box.isItalic),
+                        ) && (
+                          <button
+                            type="button"
+                            onClick={() => applyFontToAll(box)}
+                            className="text-blue-600 hover:underline dark:text-blue-400"
+                          >
+                            Use this font in every box
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    {isPhoto(box) && (
+                      <div className={`space-y-2 text-sm ${themeClasses.label}`}>
+                        <label className="flex items-center gap-2">
+                          <span className="whitespace-nowrap">Rounded corners</span>
+                          <input
+                            type="range"
+                            aria-label={`Rounded corners of box ${index + 1}`}
+                            min={0}
+                            max={50}
+                            value={box.cornerPercent ?? 0}
+                            onChange={(e) =>
+                              updateBox(box.id, {
+                                cornerPercent: Number(e.target.value),
+                              })
+                            }
+                            className="min-w-0 flex-1"
+                          />
+                        </label>
+                        <label className="flex items-center gap-2">
+                          <span className="flex-1">Border (px)</span>
+                          <input
+                            type="number"
+                            aria-label={`Border of box ${index + 1}`}
+                            min={0}
+                            max={100}
+                            value={box.borderWidth ?? 0}
+                            onChange={(e) =>
+                              updateBox(box.id, {
+                                borderWidth: Math.min(
+                                  100,
+                                  Math.max(0, Number(e.target.value)),
+                                ),
+                              })
+                            }
+                            className={`w-16 rounded px-2 py-1 ${themeClasses.input}`}
+                          />
+                          <input
+                            type="color"
+                            aria-label={`Border color of box ${index + 1}`}
+                            value={box.borderColor ?? "#000000"}
+                            onChange={(e) =>
+                              updateBox(box.id, { borderColor: e.target.value })
+                            }
+                            className="h-6 w-10 cursor-pointer"
+                          />
+                        </label>
                       </div>
                     )}
                     <div

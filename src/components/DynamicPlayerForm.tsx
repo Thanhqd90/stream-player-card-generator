@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { Player, FieldDefinition } from "../types/player";
 import { themeClasses } from "../utils/themeClasses";
 import { compressImageDataUrl } from "../utils/imageCompression";
@@ -7,6 +7,9 @@ import ImageCropper from "./ImageCropper";
 interface DynamicPlayerFormProps {
   player: Player | null;
   fields: FieldDefinition[];
+  /** What was typed but not saved yet. */
+  changes: Record<string, string>;
+  onChange: (fieldId: string, value: string) => void;
   onSave: (player: Player) => void;
   onCancel: () => void;
 }
@@ -14,27 +17,20 @@ interface DynamicPlayerFormProps {
 const DynamicPlayerForm: React.FC<DynamicPlayerFormProps> = ({
   player,
   fields,
+  changes,
+  onChange,
   onSave,
   onCancel,
 }) => {
-  const [formData, setFormData] = useState<Record<string, string>>({});
+  const formData: Record<string, string> = {
+    ...(player?.values ??
+      Object.fromEntries(fields.map((field) => [field.id, ""]))),
+    ...changes,
+  };
   const [croppingField, setCroppingField] = useState<{
     fieldId: string;
     src: string;
   } | null>(null);
-
-  useEffect(() => {
-    if (player) {
-      setFormData({ ...player.values });
-    } else {
-      // Initialize with empty values for all fields
-      const initialData: Record<string, string> = {};
-      fields.forEach((field) => {
-        initialData[field.id] = "";
-      });
-      setFormData(initialData);
-    }
-  }, [player, fields]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,9 +69,9 @@ const DynamicPlayerForm: React.FC<DynamicPlayerFormProps> = ({
     const fieldId = croppingField.fieldId;
     try {
       const compressed = await compressImageDataUrl(dataUrl);
-      setFormData((prev) => ({ ...prev, [fieldId]: compressed }));
+      onChange(fieldId, compressed);
     } catch {
-      setFormData((prev) => ({ ...prev, [fieldId]: dataUrl }));
+      onChange(fieldId, dataUrl);
     } finally {
       setCroppingField(null);
     }
@@ -91,7 +87,7 @@ const DynamicPlayerForm: React.FC<DynamicPlayerFormProps> = ({
             id={field.id}
             value={value}
             onChange={(e) =>
-              setFormData((prev) => ({ ...prev, [field.id]: e.target.value }))
+              onChange(field.id, e.target.value)
             }
             className={`w-full border rounded px-3 py-2 min-h-24 ${themeClasses.input}`}
             placeholder={`Enter ${field.label.toLowerCase()}`}
@@ -106,7 +102,7 @@ const DynamicPlayerForm: React.FC<DynamicPlayerFormProps> = ({
             id={field.id}
             value={value}
             onChange={(e) =>
-              setFormData((prev) => ({ ...prev, [field.id]: e.target.value }))
+              onChange(field.id, e.target.value)
             }
             className={`w-full border rounded px-3 py-2 ${themeClasses.input}`}
             placeholder={`Enter ${field.label.toLowerCase()}`}
@@ -149,7 +145,7 @@ const DynamicPlayerForm: React.FC<DynamicPlayerFormProps> = ({
                 <button
                   type="button"
                   onClick={() =>
-                    setFormData((prev) => ({ ...prev, [field.id]: "" }))
+                    onChange(field.id, "")
                   }
                   className={`ml-2 text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 text-sm`}
                 >
@@ -167,7 +163,7 @@ const DynamicPlayerForm: React.FC<DynamicPlayerFormProps> = ({
             id={field.id}
             value={value}
             onChange={(e) =>
-              setFormData((prev) => ({ ...prev, [field.id]: e.target.value }))
+              onChange(field.id, e.target.value)
             }
             className={`w-full border rounded px-3 py-2 ${themeClasses.input}`}
             placeholder={`Enter ${field.label.toLowerCase()}`}

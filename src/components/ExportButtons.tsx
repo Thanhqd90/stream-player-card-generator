@@ -13,6 +13,7 @@ import {
   dedupeFileName,
 } from "../utils/fileNames";
 import PlayerCard from "./PlayerCard";
+import TinyTextList from "./TinyTextList";
 import { themeClasses } from "../utils/themeClasses";
 
 export interface ZipProgress {
@@ -26,6 +27,7 @@ interface ExportButtonsProps {
   template: CardTemplate;
   event: SavedEvent;
   onExportScaleChange: (scale: ExportScale) => void;
+  onOpenPlayer: (playerId: string, fieldId: string) => void;
   // Kept by the page: this panel unmounts when the user switches tabs, but the
   // export keeps running and must not be started twice.
   zipProgress: ZipProgress | null;
@@ -38,6 +40,7 @@ const ExportButtons: React.FC<ExportButtonsProps> = ({
   template,
   event,
   onExportScaleChange,
+  onOpenPlayer,
   zipProgress,
   onZipProgress,
 }) => {
@@ -243,6 +246,13 @@ const ExportButtons: React.FC<ExportButtonsProps> = ({
             />
           </div>
         )}
+
+        <TinyTextList
+          players={players}
+          template={template}
+          fields={event.fields}
+          onOpenPlayer={onOpenPlayer}
+        />
 
         {/* PNG size, used by all three exports below */}
         <div>
