@@ -187,6 +187,47 @@ async function spreadsheets(browser, fx) {
   });
 }
 
+// An hour later the organiser sends a corrected spreadsheet.
+async function correctedSpreadsheet(browser, fx) {
+  await mustRun("csv-updates-players", async () => {
+    const page = await open(browser);
+    await importCsv(page, fx.file("labels.csv"));
+    await page.setInputFiles("#bulk-photo-files", fx.photos.slice(6, 8));
+    await page.getByText(/Matched and updated/).waitFor({ timeout: 30000 });
+    const before = (await stored(page)).players;
+    // One location corrected, one handle in capitals with a cell emptied, the
+    // last player gone and a new one added.
+    const rows = handles.map(row).slice(0, -1);
+    rows[6][3] = "Portland, OR";
+    rows[7][0] = "PLAYER8";
+    rows[7][4] = "";
+    rows.push(row("Newcomer", COUNT));
+    await writeFile(fx.file("corrected.csv"), toCsv([labels, ...rows]));
+    const importAgain = async (choose) => {
+      await page.setInputFiles("#csv-file", fx.file("corrected.csv"));
+      await choose();
+      return (await stored(page)).players;
+    };
+    const after = await importAgain(async () => {
+      await page.getByRole("button", { name: /^Update 99 players and add 1/ }).click({ timeout: 3000 });
+      await page.getByText(/Updated 99 players and added 1/).waitFor({ timeout: 5000 });
+    });
+    const updated = after.length === COUNT + 1 && after[6].values.location === "Portland, OR" && after[100].values.handle === "Newcomer";
+    const kept = [6, 7].every((i) => after[i].id === before[i].id && before[i].values.playerPhoto &&
+      after[i].values.playerPhoto === before[i].values.playerPhoto) && after[7].values.achievement1 === "Top 8 Regionals";
+    const told = await page.getByText(/not in the file.*Player100/).count();
+    await page.getByRole("button", { name: /Undo/ }).click();
+    const undone = JSON.stringify((await stored(page)).players) === JSON.stringify(before);
+    const all = await importAgain(async () => {
+      await page.getByLabel(/Add all 100 as new players/).click();
+      await page.getByRole("button", { name: /^Import 100 players/ }).click();
+    });
+    goal("csv-updates-players", updated && kept && told && undone && all.length === COUNT * 2,
+      `corrected file: ${after.length} players, corrections arrived: ${updated}, photos and emptied cell kept: ${kept}, missing player named: ${!!told}, one undo restores: ${undone}, add all instead: ${all.length}`);
+    await page.context().close();
+  });
+}
+
 async function photosSurviveReload(browser, fx) {
   await mustRun("photos-survive-reload", async () => {
     const page = await open(browser);
@@ -826,7 +867,7 @@ try {
   if (!up) throw new Error("server did not start");
   stamp("server ready");
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
-  await Promise.all([spreadsheets(browser, fx), photosSurviveReload(browser, fx),
+  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
     designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {

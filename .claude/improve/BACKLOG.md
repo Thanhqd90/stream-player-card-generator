@@ -21,7 +21,9 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [ ] **replace-event-asks** Import Event and Reset silently drop text that is typed in the player form but not saved. Mention it in the question before replacing the event.
 - [ ] **photo-input-stays** After "Add Player", the photo input still shows the last file name, and picking that same file for the next player does nothing. Empty it.
 - [ ] **missing-ids** Imported event files may lack ids for the event or its players, so players cannot be told apart when editing or deleting. Add ids on import and load.
-- [ ] **reimport** Importing a corrected spreadsheet adds 100 duplicates. Offer to update players by handle and keep their photos.
+- [x] **reimport** Importing a corrected spreadsheet adds 100 duplicates. Offer to update players by handle and keep their photos.
+- [ ] **reimport-shared-handles** When a handle in a corrected spreadsheet is shared by several players, those rows are left out. Say how many rows were not imported, and disable the button when there is nothing to update or add. Offer to remove duplicates from an event that was imported twice.
+- [ ] **reimport-preview** Before updating from a spreadsheet, name the players that will be added and those not in the file. A corrected handle looks like a new player without a photo; let the operator link it to the old one.
 - [ ] **list-numbers** The list of unreadable text says "player 12 in the list", but the player list shows no numbers. Number its rows.
 - [ ] **tiny-text-deleted-field** A text box whose field was deleted can still be listed as unreadable, with its raw field id and nothing to focus. Leave it out, or say the box has no field.
 - [ ] **design-line-spacing** On a real design, the long text lines are slightly closer together than in the original. Allow setting the line spacing while drawing.

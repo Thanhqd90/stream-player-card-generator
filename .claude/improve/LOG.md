@@ -191,3 +191,11 @@ Unattended, up to 6 cycles, local commits only. Pull request 2 is open and is le
 - **Simulation:** 28/29 to 29/29 (new goal `typed-text-is-kept`, which failed before). Lint errors 14 to 13, baseline lowered.
 - **Review:** changes requested, then approved. Fixed: with an event file without an id, the new form accepted no typing. Follow-ups: `replace-event-asks`, `photo-input-stays`, `missing-ids`.
 - **For you to decide:** nothing. "Cancel" still discards without asking.
+
+### Cycle 6, 02:01: reimport
+- **Operator notices:** when a spreadsheet holds players who are already in the event, the app offers to update them and add only the new ones. Photos stay, and empty cells change nothing. Players who are not in the file are kept and named. Adding everyone as new players is still possible.
+- **Simulation:** 29/30 to 30/30 (new goal `csv-updates-players`, which failed before).
+- **Review:** approved. Follow-ups: `reimport-shared-handles`, `reimport-preview`.
+- **For you to decide:** clearing a cell in the spreadsheet does not clear it in the app. That protects texts typed in the app, but a removed achievement has to be removed by hand.
+
+**Run ended** after 6 of 6 cycles, none parked. The simulation went from 24 to 30 goals and all pass. The commits are local: not pushed and not in pull request 2.

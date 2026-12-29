@@ -284,8 +284,12 @@ export default function Home() {
                   onCancel={playerForm.clear}
                 />
                 <CsvImporter
+                  players={event.players}
                   fields={event.fields}
                   onImportPlayers={importPlayers}
+                  onUpdatePlayers={(players, fields) =>
+                    updateEvent({ players, fields })
+                  }
                 />
                 <BulkPhotoImporter
                   players={event.players}
