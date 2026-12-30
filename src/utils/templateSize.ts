@@ -36,6 +36,60 @@ export function resizeTemplateCanvas(
   };
 }
 
+// Change the card's size and take the layout along. When the shape of the card
+// changes too, the boxes spread out over it, while text, photos and circles
+// grow evenly so that they are not distorted.
+export function scaleTemplate(
+  template: CardTemplate,
+  width: number,
+  height: number,
+): CardTemplate {
+  const newWidth = Math.max(50, Math.round(width));
+  const newHeight = Math.max(50, Math.round(height));
+  const scaleX = newWidth / template.width;
+  const scaleY = newHeight / template.height;
+  const scale = Math.min(scaleX, scaleY);
+  const size = (value: number, by: number) =>
+    value > 0 ? Math.max(1, Math.round(value * by)) : value;
+
+  const scaleElement = (el: TemplateElement): TemplateElement => {
+    const coversCard =
+      el.width >= template.width || el.height >= template.height;
+    const keepsShape =
+      !coversCard && (el.type === "image" || el.shapeType === "ellipse");
+    const newElementWidth = size(el.width, keepsShape ? scale : scaleX);
+    const newElementHeight = size(el.height, keepsShape ? scale : scaleY);
+    const scaled: TemplateElement = {
+      ...el,
+      x: Math.round(
+        el.x * scaleX + (el.width * scaleX - newElementWidth) / 2,
+      ),
+      y: Math.round(
+        el.y * scaleY + (el.height * scaleY - newElementHeight) / 2,
+      ),
+      width: newElementWidth,
+      height: newElementHeight,
+    };
+    for (const style of ["padding", "borderWidth", "borderRadius"] as const) {
+      const value = el[style];
+      if (value !== undefined) scaled[style] = size(value, scale);
+    }
+    for (const style of ["fontSize", "letterSpacing"] as const) {
+      const value = el[style];
+      if (value !== undefined)
+        scaled[style] = Math.round(value * scale * 10) / 10;
+    }
+    return scaled;
+  };
+
+  return {
+    ...template,
+    width: newWidth,
+    height: newHeight,
+    elements: template.elements.map(scaleElement),
+  };
+}
+
 // Read the natural pixel dimensions of an image from a data URL.
 export function getImageDimensions(
   dataUrl: string,

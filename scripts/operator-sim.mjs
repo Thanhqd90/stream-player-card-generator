@@ -316,6 +316,62 @@ async function smallLaptop(browser, fx) {
   });
 }
 
+// Choosing another card size must take the boxes along.
+async function cardSize(browser) {
+  await mustRun("card-size-scales-boxes", async () => {
+    const page = await open(browser);
+    await page.getByRole("button", { name: /Template Editor/ }).click();
+    const template = async () => (await stored(page)).template;
+    const preset = (label) => page.locator("select").filter({ hasText: "Choose a size" }).selectOption({ label });
+    const before = await template();
+    const reach = (t) => [Math.max(...t.elements.map((e) => e.x + e.width)) / t.width,
+      Math.max(...t.elements.map((e) => e.y + e.height)) / t.height];
+    const find = (t, id) => t.elements.find((e) => e.id === id);
+    await preset("Square (1080 × 1080)");
+    const square = await template();
+    const photo = square.elements.find((e) => e.fieldId === "playerPhoto");
+    const [right, bottom] = reach(square);
+    const [oldRight, oldBottom] = reach(before);
+    const filled = right > oldRight - 0.1 && bottom > oldBottom - 0.1;
+    const font = find(square, "location-element").fontSize / find(before, "location-element").fontSize;
+    // Trying other sizes must not wear the layout down.
+    await preset("Landscape (1920 × 1080)");
+    await preset("Portrait (500 × 700)");
+    const same = JSON.stringify((await template()).elements) === JSON.stringify(before.elements);
+    const width = page.locator("label").filter({ hasText: /^Width$/ }).first().locator("xpath=following-sibling::input");
+    await width.click();
+    await width.press("Control+a");
+    await width.pressSequentially("1000");
+    await width.press("Enter");
+    const typed = await template();
+    const typedWell = typed.width === 1000 && find(typed, "location-element").width === 920;
+    await page.getByRole("button", { name: /Undo/ }).click();
+    const undone = (await template()).width === 500;
+    goal("card-size-scales-boxes", filled && font > 1.4 && Math.abs(photo.width - photo.height) <= 1 && same && typedWell && undone,
+      `square card: boxes reach ${Math.round(right * 100)}% x ${Math.round(bottom * 100)}%, text x${font.toFixed(2)}, photo ${photo.width}x${photo.height}; back to the first size: ${same}; typed width: ${typed.width}, undone: ${undone}`);
+    await page.context().close();
+  });
+}
+
+// A team logo listed before the photo must not receive the players' photos.
+async function logoBeforePhoto(browser, fx) {
+  await mustRun("photos-skip-logo-field", async () => {
+    const first = await open(browser);
+    const event = await stored(first);
+    await first.context().close();
+    event.fields.unshift({ id: "team_logo", label: "Team Logo", type: "image" });
+    event.players = handles.slice(-2).map((handle, i) => ({ id: `p${i}`, values: { handle } }));
+    const page = await open(browser, ([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(event)]);
+    await page.setInputFiles("#bulk-photo-files", fx.photos.slice(-2));
+    await page.getByText(/Matched and updated 2 photos/).waitFor({ timeout: 15000 });
+    const { players } = await stored(page);
+    const count = (id) => players.filter((p) => p.values[id]).length;
+    goal("photos-skip-logo-field", count("playerPhoto") === 2 && count("team_logo") === 0,
+      `${count("playerPhoto")}/2 in Player Photo, ${count("team_logo")} in Team Logo`);
+    await page.context().close();
+  });
+}
+
 async function photosSurviveReload(browser, fx) {
   await mustRun("photos-survive-reload", async () => {
     const page = await open(browser);
@@ -1098,7 +1154,7 @@ try {
   if (!up) throw new Error("server did not start");
   stamp("server ready");
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
-  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), photosSurviveReload(browser, fx),
+  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), cardSize(browser), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
     designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), quickImports(browser), fineTuning(browser), zipInterrupted(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {
