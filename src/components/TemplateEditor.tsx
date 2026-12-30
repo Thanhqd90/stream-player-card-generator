@@ -451,7 +451,7 @@ const TemplateEditor: React.FC<TemplateEditorProps> = ({
       const element = template.elements.find(
         (el) => el.id === selectedElementId,
       );
-      if (!element) return;
+      if (!element || element.locked) return;
 
       const step = e.shiftKey ? 10 : 1;
 

@@ -347,6 +347,34 @@ async function textInMiddle(browser) {
   });
 }
 
+// Locking a box protects it from the keyboard as well as from the mouse.
+async function lockedBox(browser) {
+  await mustRun("locked-box-is-safe", async () => {
+    const page = await open(browser);
+    await page.getByRole("button", { name: /Template Editor/ }).click();
+    const boxes = async () => (await stored(page)).template.elements;
+    await page.getByRole("button", { name: "Rectangle" }).click();
+    const count = (await boxes()).length;
+    const start = (await boxes()).at(-1);
+    // Keys only reach the box once the checkbox has lost the focus.
+    const press = async (...keys) => { await page.locator("#locked").blur({ timeout: 2000 }); for (const key of keys) await page.keyboard.press(key); };
+    await page.locator("#locked").check();
+    await press("ArrowRight", "Shift+ArrowDown", "Delete", "Backspace");
+    const kept = (await boxes()).at(-1);
+    const safe = (await boxes()).length === count && kept.id === start.id && kept.x === start.x && kept.y === start.y;
+    let unlocked = false;
+    if (safe) {
+      await page.locator("#locked").uncheck();
+      await press("ArrowRight");
+      const moved = (await boxes()).at(-1).x === start.x + 1;
+      await press("Delete");
+      unlocked = moved && (await boxes()).length === count - 1;
+    }
+    goal("locked-box-is-safe", safe && unlocked, `locked box stays: ${safe}, unlocked box moves and can be deleted: ${unlocked}`);
+    await page.context().close();
+  });
+}
+
 // Choosing another card size must take the boxes along.
 async function cardSize(browser) {
   await mustRun("card-size-scales-boxes", async () => {
@@ -1185,7 +1213,7 @@ try {
   if (!up) throw new Error("server did not start");
   stamp("server ready");
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
-  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), cardSize(browser), textInMiddle(browser), photosSurviveReload(browser, fx),
+  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), cardSize(browser), lockedBox(browser), textInMiddle(browser), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
     designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), quickImports(browser), fineTuning(browser), zipInterrupted(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {

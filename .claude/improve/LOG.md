@@ -271,3 +271,9 @@ Unattended, asked for by the user for the next 4 hours. Up to 6 cycles, local co
 - **Simulation:** 42/43 to 43/43 (new goal `low-box-text-centered`, which failed before).
 - **Review:** approved. Follow-up: `low-box-rest`.
 - **For you to decide:** nothing.
+
+### Cycle 4, 07:31: locked-box-keys
+- **Operator notices:** Delete, Backspace and the arrow keys no longer remove or move a locked box in the Template Editor.
+- **Simulation:** 43/44 to 44/44 (new goal `locked-box-is-safe`). Its first version did not reach the box, so it was corrected and then confirmed to fail on the old code.
+- **Review:** approved. Follow-up: `locked-delete-button`.
+- **For you to decide:** nothing.

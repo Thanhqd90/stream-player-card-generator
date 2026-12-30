@@ -27,7 +27,8 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [x] **card-size-scales** Changing the card size leaves all boxes small in the corner. Reported by the user with a screenshot.
 - [x] **low-text-in-boxes** On the built-in card, text sits on the bottom edge of the achievement boxes and low in the two pills, because the padding leaves no room for the line. Seen in the user's screenshot. Center the text of single-line boxes. Existing events should benefit too.
 - [ ] **low-box-rest** A text box with a very large padding now keeps long text on one line, even if two lines would be visible. Sample text in narrow low boxes wraps and is clipped in the editor and drawing dialog, unlike on the finished card.
-- [ ] **locked-box-keys** Delete and the arrow keys still remove or move a locked box in the Template Editor. Locking should protect it from the keyboard too.
+- [x] **locked-box-keys** Delete and the arrow keys still remove or move a locked box in the Template Editor. Locking should protect it from the keyboard too.
+- [ ] **locked-delete-button** The Delete button in the side panel still removes a locked box. Disable it, or say "Unlock to delete".
 - [ ] **card-size-rest** After editing a box or changing tabs, going from landscape back to portrait leaves the text smaller than it was. When a card gets taller, single-line text from the drawing dialog sits too high (its line height is not scaled). Width and Height have no upper limit.
 - [ ] **static-label-sample** Without players, the editor shows "Sample Text" for the fixed labels Location, Achievements and Fun Fact.
 - [ ] **photo-target-shown** Say in Bulk Upload Photos which field gets the photos, and let the operator choose when there are several image fields. A field called "Team Photo" can still be picked over "Headshot" if the built-in Player Photo field was deleted.
