@@ -284,3 +284,12 @@ Unattended, asked for by the user for the next 4 hours. Up to 6 cycles, local co
 - **Simulation:** 44/45 to 45/45 (new goal `card-size-and-back`, which failed before).
 - **Review:** first asked for a change (photos at the edge could hang off the card after changing shape), then approved. Follow-up: `card-size-hints`.
 - **For you to decide:** nothing.
+
+### Cycle 6, 07:37: static-label-sample
+- **Seen in the user's screenshot.** Widened slightly: all boxes said "Sample Text", not only the fixed labels.
+- **Operator notices:** without players, each box in the Template Editor shows the name of its field, fixed labels show their own text, and logos are visible.
+- **Simulation:** 45/46 to 46/46 (new goal `editor-names-boxes`, which failed before). `card-size-and-back` now picks the first box by position, because the text it looked for is gone.
+- **Review:** approved. Follow-up: `unnamed-field-box`.
+- **For you to decide:** nothing.
+
+**Run ended** after 6 of 6 cycles, none parked. All 46 goals pass. Cycles 1 and 2 are live (pull request 4). Cycles 3 to 6 are local commits, not pushed or merged.

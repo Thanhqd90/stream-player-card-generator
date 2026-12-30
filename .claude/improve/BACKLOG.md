@@ -31,7 +31,8 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [ ] **locked-delete-button** The Delete button in the side panel still removes a locked box. Disable it, or say "Unlock to delete".
 - [x] **card-size-rest** After editing a box or changing tabs, going from landscape back to portrait leaves the text smaller than it was. When a card gets taller, single-line text from the drawing dialog sits too high (its line height is not scaled). Width and Height have no upper limit.
 - [ ] **card-size-hints** Say so when a typed Width or Height was limited to 2400, and which photos had to move to stay on the card. "Match card to image size" on the Setup tab always scales the boxes, also when "Scale boxes with the card" is off.
-- [ ] **static-label-sample** Without players, the editor shows "Sample Text" for the fixed labels Location, Achievements and Fun Fact.
+- [x] **static-label-sample** Without players, the editor shows "Sample Text" for the fixed labels Location, Achievements and Fun Fact.
+- [ ] **unnamed-field-box** A field whose label was emptied shows nothing in its boxes in the editor when there are no players. Show "Unnamed field".
 - [ ] **photo-target-shown** Say in Bulk Upload Photos which field gets the photos, and let the operator choose when there are several image fields. A field called "Team Photo" can still be picked over "Headshot" if the built-in Player Photo field was deleted.
 - [ ] **photos-in-logo** Events hit by the old bug have player photos in the logo field. Offer to move or clear them for all players at once.
 - [ ] **list-height-short** In a very short desktop window (under about 500px, or with high zoom) the player list may spill onto "+ Add New Player", and the save warning can push the button just below the window. From the review; estimated, not tested.

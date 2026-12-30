@@ -347,6 +347,21 @@ async function textInMiddle(browser) {
   });
 }
 
+// Before there are players, the editor has to show which box is which.
+async function boxNames(browser) {
+  await mustRun("editor-names-boxes", async () => {
+    const page = await open(browser);
+    await page.getByRole("button", { name: /Template Editor/ }).click();
+    const texts = (await page.locator("div.absolute").allInnerTexts()).map((t) => t.trim()).filter(Boolean);
+    const { fields } = await stored(page);
+    const wanted = [...fields.map((f) => f.label), "Location", "Achievements", "Fun Fact"];
+    const missing = wanted.filter((label) => !texts.some((t) => t === label));
+    goal("editor-names-boxes", missing.length === 0 && texts.filter((t) => t === "Location").length === 2,
+      `shown: ${texts.join(" | ")}; missing: ${missing.join(", ") || "none"}`);
+    await page.context().close();
+  });
+}
+
 // A box moved on a landscape card, and a look at another tab, must not make the
 // text smaller once the card is portrait again.
 async function cardSizeAndBack(browser) {
@@ -359,7 +374,7 @@ async function cardSizeAndBack(browser) {
     const fonts = (t) => t.elements.filter((e) => e.fontSize).map((e) => e.fontSize);
     const before = fonts(await template());
     await preset("Landscape (1920 × 1080)");
-    await page.getByText("Sample Text").first().click();
+    await page.locator("div.absolute").first().click();
     await page.keyboard.press("ArrowRight");
     await page.getByRole("button", { name: /Setup/ }).click();
     await editor();
@@ -1242,7 +1257,7 @@ try {
   if (!up) throw new Error("server did not start");
   stamp("server ready");
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
-  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), cardSize(browser), lockedBox(browser), cardSizeAndBack(browser), textInMiddle(browser), photosSurviveReload(browser, fx),
+  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), cardSize(browser), lockedBox(browser), cardSizeAndBack(browser), boxNames(browser), textInMiddle(browser), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
     designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), quickImports(browser), fineTuning(browser), zipInterrupted(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {

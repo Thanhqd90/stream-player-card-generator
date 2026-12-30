@@ -721,7 +721,7 @@ const TemplateEditor: React.FC<TemplateEditorProps> = ({
                 className={`border rounded px-2 py-1 text-sm ${themeClasses.input}`}
               >
                 {players.length === 0 && (
-                  <option value="">Sample placeholders</option>
+                  <option value="">Field names</option>
                 )}
                 {players.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -782,7 +782,12 @@ const TemplateEditor: React.FC<TemplateEditorProps> = ({
                       <CardElementContent
                         element={element}
                         player={previewPlayer}
-                        placeholder={!previewPlayer}
+                        placeholder={
+                          previewPlayer
+                            ? undefined
+                            : (fields.find((f) => f.id === element.fieldId)
+                                ?.label ?? "Deleted field")
+                        }
                         fitText={!!previewPlayer}
                       />
 
