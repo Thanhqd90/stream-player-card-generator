@@ -23,7 +23,7 @@ import { CardTemplate } from "../types/template";
 import { useEventManager } from "../hooks/useEventManager";
 import { usePlayerForm } from "../hooks/usePlayerForm";
 import { ensureImportedFontsLoaded } from "../utils/fonts";
-import { resizeTemplateCanvas } from "../utils/templateSize";
+import { scaleTemplate } from "../utils/templateSize";
 
 type TabType = "setup" | "template" | "players";
 
@@ -127,7 +127,7 @@ export default function Home() {
 
   const handleMatchCanvasSize = (width: number, height: number) => {
     updateEventInOneStep({
-      template: resizeTemplateCanvas(event.template, width, height),
+      template: scaleTemplate(event.template, width, height),
     });
   };
 

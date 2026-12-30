@@ -7,7 +7,11 @@ import { isTypingTarget } from "../utils/isTypingTarget";
 import { themeClasses } from "../utils/themeClasses";
 import { CardElementContent, getElementBoxStyle } from "../utils/renderCardElement";
 import { compressImageDataUrl } from "../utils/imageCompression";
-import { clampElementToBounds, resizeTemplateCanvas } from "../utils/templateSize";
+import {
+  clampElementToBounds,
+  resizeTemplateCanvas,
+  scaleTemplate,
+} from "../utils/templateSize";
 
 interface TemplateEditorProps {
   template: CardTemplate;
@@ -49,6 +53,34 @@ interface ResizeState {
   scale: number;
 }
 
+// Takes effect on Enter or when leaving the field, so the card does not pass
+// through every size on the way to the one being typed.
+const SizeInput: React.FC<{
+  label: string;
+  value: number;
+  onCommit: (value: number) => void;
+}> = ({ label, value, onCommit }) => {
+  const [typed, setTyped] = useState<string | null>(null);
+  return (
+    <input
+      type="number"
+      aria-label={`Card ${label.toLowerCase()}`}
+      min={50}
+      value={typed ?? value}
+      onChange={(e) => setTyped(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+      }}
+      onBlur={() => {
+        const size = Number(typed);
+        setTyped(null);
+        if (size > 0 && size !== value) onCommit(size);
+      }}
+      className={`w-24 border rounded px-2 py-1 text-sm ${themeClasses.input}`}
+    />
+  );
+};
+
 const TemplateEditor: React.FC<TemplateEditorProps> = ({
   template,
   fields,
@@ -70,6 +102,13 @@ const TemplateEditor: React.FC<TemplateEditorProps> = ({
   const [zoom, setZoom] = useState<number | "fit">(1);
   const [fitZoom, setFitZoom] = useState(1);
   const [previewPlayerId, setPreviewPlayerId] = useState<string | null>(null);
+  const [scaleBoxes, setScaleBoxes] = useState(true);
+  // The layout before the last change of size, and what came out of it. Trying
+  // several sizes starts from the same layout each time, so nothing wears down.
+  const lastScaledRef = useRef<{
+    from: CardTemplate;
+    elements: TemplateElement[];
+  } | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const canvasWrapperRef = useRef<HTMLDivElement>(null);
 
@@ -120,7 +159,18 @@ const TemplateEditor: React.FC<TemplateEditorProps> = ({
   ): TemplateElement => clampElementToBounds(element, boundsWidth, boundsHeight);
 
   const handleTemplateSizeChange = (width: number, height: number) => {
-    onTemplateChange(resizeTemplateCanvas(template, width, height));
+    if (!scaleBoxes) {
+      onTemplateChange(resizeTemplateCanvas(template, width, height), true);
+      return;
+    }
+    const last = lastScaledRef.current;
+    const from = last?.elements === template.elements ? last.from : template;
+    const { elements, ...size } = scaleTemplate(from, width, height);
+    lastScaledRef.current = { from, elements };
+    onTemplateChange(
+      { ...template, width: size.width, height: size.height, elements },
+      true,
+    );
   };
 
   const handleAddElement = (fieldId: string) => {
@@ -571,16 +621,12 @@ const TemplateEditor: React.FC<TemplateEditorProps> = ({
               >
                 Width
               </label>
-              <input
-                type="number"
+              <SizeInput
+                label="Width"
                 value={template.width}
-                onChange={(e) =>
-                  handleTemplateSizeChange(
-                    Number(e.target.value),
-                    template.height,
-                  )
+                onCommit={(width) =>
+                  handleTemplateSizeChange(width, template.height)
                 }
-                className={`w-24 border rounded px-2 py-1 text-sm ${themeClasses.input}`}
               />
             </div>
             <div>
@@ -589,16 +635,12 @@ const TemplateEditor: React.FC<TemplateEditorProps> = ({
               >
                 Height
               </label>
-              <input
-                type="number"
+              <SizeInput
+                label="Height"
                 value={template.height}
-                onChange={(e) =>
-                  handleTemplateSizeChange(
-                    template.width,
-                    Number(e.target.value),
-                  )
+                onCommit={(height) =>
+                  handleTemplateSizeChange(template.width, height)
                 }
-                className={`w-24 border rounded px-2 py-1 text-sm ${themeClasses.input}`}
               />
             </div>
             <div>
@@ -626,6 +668,17 @@ const TemplateEditor: React.FC<TemplateEditorProps> = ({
                 ))}
               </select>
             </div>
+            <label
+              className={`flex items-center gap-2 py-1 text-sm ${themeClasses.label}`}
+              title="Turn this off to change only the card and leave the boxes as they are"
+            >
+              <input
+                type="checkbox"
+                checked={scaleBoxes}
+                onChange={(e) => setScaleBoxes(e.target.checked)}
+              />
+              Scale boxes with the card
+            </label>
             <div>
               <label
                 className={`block text-xs font-medium mb-1 ${themeClasses.label}`}

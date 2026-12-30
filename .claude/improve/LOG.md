@@ -257,3 +257,10 @@ Unattended, asked for by the user for the next 4 hours. Up to 6 cycles, local co
 - **Simulation:** 40/41 to 41/41 (new goal `photos-skip-logo-field`, which failed before).
 - **Review:** approved. Follow-ups: `photo-target-shown`, `photos-in-logo`.
 - **For you to decide:** nothing.
+
+### Cycle 2, 07:12: card-size-scales
+- **Reported by the user** with a screenshot, so taken before `locked-box-keys`.
+- **Operator notices:** choosing another card size takes the boxes, text, borders and photos along. Photos and circles are not distorted. "Scale boxes with the card" can be turned off. Trying several sizes in a row does not wear the layout down. Width and Height take effect on Enter or when leaving the field; before, typing 1000 gave 50000.
+- **Simulation:** 41/42 to 42/42 (new goal `card-size-scales-boxes`, which failed before).
+- **Review:** approved. Follow-ups: `card-size-rest`, `low-text-in-boxes`, `static-label-sample`.
+- **For you to decide:** nothing.
