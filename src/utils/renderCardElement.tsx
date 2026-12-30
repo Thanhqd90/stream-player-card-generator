@@ -40,6 +40,15 @@ export const applyOpacityToColor = (
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 };
 
+// Padding can leave less room than one line of text needs. The line then goes in
+// the middle of the box, instead of being pushed against the bottom edge.
+const isLowerThanItsLine = (element: TemplateElement): boolean => {
+  if (element.type !== "text") return false;
+  const line = (element.fontSize ?? 16) * (element.lineHeight ?? 1.5);
+  const around = (element.padding ?? 0) + (element.borderWidth ?? 0);
+  return element.height - 2 * around < line;
+};
+
 // Box style shared by the live card render (PlayerCard) and the editor canvas,
 // so the editor is a true preview of what gets exported.
 export function getElementBoxStyle(
@@ -75,7 +84,10 @@ export function getElementBoxStyle(
     textTransform: element.textTransform || "none",
     fontFamily: element.fontFamily,
     display: "flex",
-    alignItems: element.type === "image" ? "center" : "flex-start",
+    alignItems:
+      element.type === "image" || isLowerThanItsLine(element)
+        ? "center"
+        : "flex-start",
     justifyContent:
       element.textAlign === "center"
         ? "center"
@@ -112,8 +124,8 @@ export function getElementDisplayValue(
 interface CardElementContentProps {
   element: TemplateElement;
   player?: Player | null;
-  /** Render generic placeholder content instead of real/empty data. */
-  placeholder?: boolean;
+  /** Shown instead of the player's data, to tell the boxes apart. */
+  placeholder?: string;
   /** Shrink text that is too long for its box, as on the finished card. */
   fitText?: boolean;
 }
@@ -131,12 +143,12 @@ export const CardElementContent: React.FC<CardElementContentProps> = ({
   }
 
   if (element.type === "image") {
-    const src = placeholder ? "" : getElementImageSrc(element, player);
+    const src = placeholder && element.fieldId ? "" : getElementImageSrc(element, player);
 
     if (!src) {
       return placeholder ? (
         <div className="w-full h-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-xs text-slate-500 dark:text-slate-400">
-          [Image: {element.fieldId || "static"}]
+          {placeholder}
         </div>
       ) : null;
     }
@@ -156,11 +168,11 @@ export const CardElementContent: React.FC<CardElementContentProps> = ({
     );
   }
 
-  const value = placeholder
-    ? element.type === "textarea"
-      ? "Sample\nText"
-      : "Sample Text"
-    : getElementDisplayValue(element, player);
+  // Fixed labels show their own text, with or without a player.
+  const value =
+    placeholder && element.fieldId
+      ? placeholder
+      : getElementDisplayValue(element, player);
 
   if (fitText) {
     return (

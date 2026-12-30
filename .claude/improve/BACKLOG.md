@@ -25,10 +25,14 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [x] **list-height** On a small laptop screen the player list is taller than the window, so "+ Add New Player" is out of view. Base its height on the window.
 - [x] **photo-field-order** With a logo field before the photo field, photos are imported into the logo. Prefer the field with id `playerPhoto`, then the first image field.
 - [x] **card-size-scales** Changing the card size leaves all boxes small in the corner. Reported by the user with a screenshot.
-- [ ] **low-text-in-boxes** On the built-in card, text sits on the bottom edge of the achievement boxes and low in the two pills, because the padding leaves no room for the line. Seen in the user's screenshot. Center the text of single-line boxes. Existing events should benefit too.
-- [ ] **locked-box-keys** Delete and the arrow keys still remove or move a locked box in the Template Editor. Locking should protect it from the keyboard too.
-- [ ] **card-size-rest** After editing a box or changing tabs, going from landscape back to portrait leaves the text smaller than it was. When a card gets taller, single-line text from the drawing dialog sits too high (its line height is not scaled). Width and Height have no upper limit.
-- [ ] **static-label-sample** Without players, the editor shows "Sample Text" for the fixed labels Location, Achievements and Fun Fact.
+- [x] **low-text-in-boxes** On the built-in card, text sits on the bottom edge of the achievement boxes and low in the two pills, because the padding leaves no room for the line. Seen in the user's screenshot. Center the text of single-line boxes. Existing events should benefit too.
+- [ ] **low-box-rest** A text box with a very large padding now keeps long text on one line, even if two lines would be visible. Sample text in narrow low boxes wraps and is clipped in the editor and drawing dialog, unlike on the finished card.
+- [x] **locked-box-keys** Delete and the arrow keys still remove or move a locked box in the Template Editor. Locking should protect it from the keyboard too.
+- [ ] **locked-delete-button** The Delete button in the side panel still removes a locked box. Disable it, or say "Unlock to delete".
+- [x] **card-size-rest** After editing a box or changing tabs, going from landscape back to portrait leaves the text smaller than it was. When a card gets taller, single-line text from the drawing dialog sits too high (its line height is not scaled). Width and Height have no upper limit.
+- [ ] **card-size-hints** Say so when a typed Width or Height was limited to 2400, and which photos had to move to stay on the card. "Match card to image size" on the Setup tab always scales the boxes, also when "Scale boxes with the card" is off.
+- [x] **static-label-sample** Without players, the editor shows "Sample Text" for the fixed labels Location, Achievements and Fun Fact.
+- [ ] **unnamed-field-box** A field whose label was emptied shows nothing in its boxes in the editor when there are no players. Show "Unnamed field".
 - [ ] **photo-target-shown** Say in Bulk Upload Photos which field gets the photos, and let the operator choose when there are several image fields. A field called "Team Photo" can still be picked over "Headshot" if the built-in Player Photo field was deleted.
 - [ ] **photos-in-logo** Events hit by the old bug have player photos in the logo field. Offer to move or clear them for all players at once.
 - [ ] **list-height-short** In a very short desktop window (under about 500px, or with high zoom) the player list may spill onto "+ Add New Player", and the save warning can push the button just below the window. From the review; estimated, not tested.

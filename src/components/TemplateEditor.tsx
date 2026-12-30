@@ -9,6 +9,7 @@ import { CardElementContent, getElementBoxStyle } from "../utils/renderCardEleme
 import { compressImageDataUrl } from "../utils/imageCompression";
 import {
   clampElementToBounds,
+  MAX_CARD_SIDE,
   resizeTemplateCanvas,
   scaleTemplate,
 } from "../utils/templateSize";
@@ -66,13 +67,15 @@ const SizeInput: React.FC<{
       type="number"
       aria-label={`Card ${label.toLowerCase()}`}
       min={50}
+      max={MAX_CARD_SIDE}
+      title={`From 50 to ${MAX_CARD_SIDE}`}
       value={typed ?? value}
       onChange={(e) => setTyped(e.target.value)}
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();
       }}
       onBlur={() => {
-        const size = Number(typed);
+        const size = Math.min(Number(typed), MAX_CARD_SIDE);
         setTyped(null);
         if (size > 0 && size !== value) onCommit(size);
       }}
@@ -165,10 +168,14 @@ const TemplateEditor: React.FC<TemplateEditorProps> = ({
     }
     const last = lastScaledRef.current;
     const from = last?.elements === template.elements ? last.from : template;
-    const { elements, ...size } = scaleTemplate(from, width, height);
-    lastScaledRef.current = { from, elements };
+    const scaled = scaleTemplate(from, width, height);
+    lastScaledRef.current = { from, elements: scaled.elements };
     onTemplateChange(
-      { ...template, width: size.width, height: size.height, elements },
+      {
+        ...scaled,
+        backgroundImage: template.backgroundImage,
+        backgroundColor: template.backgroundColor,
+      },
       true,
     );
   };
@@ -451,7 +458,7 @@ const TemplateEditor: React.FC<TemplateEditorProps> = ({
       const element = template.elements.find(
         (el) => el.id === selectedElementId,
       );
-      if (!element) return;
+      if (!element || element.locked) return;
 
       const step = e.shiftKey ? 10 : 1;
 
@@ -714,7 +721,7 @@ const TemplateEditor: React.FC<TemplateEditorProps> = ({
                 className={`border rounded px-2 py-1 text-sm ${themeClasses.input}`}
               >
                 {players.length === 0 && (
-                  <option value="">Sample placeholders</option>
+                  <option value="">Field names</option>
                 )}
                 {players.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -775,7 +782,12 @@ const TemplateEditor: React.FC<TemplateEditorProps> = ({
                       <CardElementContent
                         element={element}
                         player={previewPlayer}
-                        placeholder={!previewPlayer}
+                        placeholder={
+                          previewPlayer
+                            ? undefined
+                            : (fields.find((f) => f.id === element.fieldId)
+                                ?.label ?? "Deleted field")
+                        }
                         fitText={!!previewPlayer}
                       />
 

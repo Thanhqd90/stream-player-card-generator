@@ -30,6 +30,7 @@ export function resizeTemplateCanvas(
     ...template,
     width: safeWidth,
     height: safeHeight,
+    designSize: undefined,
     elements: template.elements.map((el) =>
       clampElementToBounds(el, safeWidth, safeHeight),
     ),
@@ -48,7 +49,11 @@ export function scaleTemplate(
   const newHeight = Math.max(50, Math.round(height));
   const scaleX = newWidth / template.width;
   const scaleY = newHeight / template.height;
-  const scale = Math.min(scaleX, scaleY);
+  const { width: designWidth, height: designHeight } =
+    template.designSize ?? template;
+  const scale =
+    Math.min(newWidth / designWidth, newHeight / designHeight) /
+    Math.min(template.width / designWidth, template.height / designHeight);
   const size = (value: number, by: number) =>
     value > 0 ? Math.max(1, Math.round(value * by)) : value;
 
@@ -57,15 +62,38 @@ export function scaleTemplate(
       el.width >= template.width || el.height >= template.height;
     const keepsShape =
       !coversCard && (el.type === "image" || el.shapeType === "ellipse");
-    const newElementWidth = size(el.width, keepsShape ? scale : scaleX);
-    const newElementHeight = size(el.height, keepsShape ? scale : scaleY);
+    const evenScale = Math.min(
+      scale,
+      newWidth / el.width,
+      newHeight / el.height,
+    );
+    const newElementWidth = size(el.width, keepsShape ? evenScale : scaleX);
+    const newElementHeight = size(el.height, keepsShape ? evenScale : scaleY);
+    // Growing evenly can take more room than there is at the edge of the card.
+    const place = (
+      center: number,
+      newSize: number,
+      cardSize: number,
+      wasInside: boolean,
+    ) => {
+      const start = Math.round(center - newSize / 2);
+      return wasInside
+        ? Math.max(0, Math.min(start, cardSize - newSize))
+        : start;
+    };
     const scaled: TemplateElement = {
       ...el,
-      x: Math.round(
-        el.x * scaleX + (el.width * scaleX - newElementWidth) / 2,
+      x: place(
+        (el.x + el.width / 2) * scaleX,
+        newElementWidth,
+        newWidth,
+        el.x >= 0 && el.x + el.width <= template.width,
       ),
-      y: Math.round(
-        el.y * scaleY + (el.height * scaleY - newElementHeight) / 2,
+      y: place(
+        (el.y + el.height / 2) * scaleY,
+        newElementHeight,
+        newHeight,
+        el.y >= 0 && el.y + el.height <= template.height,
       ),
       width: newElementWidth,
       height: newElementHeight,
@@ -79,6 +107,15 @@ export function scaleTemplate(
       if (value !== undefined)
         scaled[style] = Math.round(value * scale * 10) / 10;
     }
+    // Text that is centered by a line as high as its box needs that line to
+    // follow the box.
+    const isLineAsHighAsBox =
+      el.type === "text" &&
+      !!el.lineHeight &&
+      !!el.fontSize &&
+      Math.abs(el.lineHeight * el.fontSize - el.height) < 1;
+    if (isLineAsHighAsBox && scaled.fontSize)
+      scaled.lineHeight = newElementHeight / scaled.fontSize;
     return scaled;
   };
 
@@ -86,6 +123,7 @@ export function scaleTemplate(
     ...template,
     width: newWidth,
     height: newHeight,
+    designSize: { width: designWidth, height: designHeight },
     elements: template.elements.map(scaleElement),
   };
 }

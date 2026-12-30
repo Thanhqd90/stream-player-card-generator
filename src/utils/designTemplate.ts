@@ -166,6 +166,7 @@ export function applyDesign(
       ...template,
       width: design.width,
       height: design.height,
+      designSize: undefined,
       backgroundImage: design.image,
       elements,
     },

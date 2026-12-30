@@ -264,3 +264,32 @@ Unattended, asked for by the user for the next 4 hours. Up to 6 cycles, local co
 - **Simulation:** 41/42 to 42/42 (new goal `card-size-scales-boxes`, which failed before).
 - **Review:** approved. Follow-ups: `card-size-rest`, `low-text-in-boxes`, `static-label-sample`.
 - **For you to decide:** nothing.
+
+### Cycle 3, 07:30: low-text-in-boxes
+- **Spacing:** the user asked for shorter waits in this run, so cycles follow each other directly.
+- **Operator notices:** text sits in the middle of the achievement boxes and pills instead of on the bottom edge, also on existing cards.
+- **Simulation:** 42/43 to 43/43 (new goal `low-box-text-centered`, which failed before).
+- **Review:** approved. Follow-up: `low-box-rest`.
+- **For you to decide:** nothing.
+
+### Cycle 4, 07:31: locked-box-keys
+- **Operator notices:** Delete, Backspace and the arrow keys no longer remove or move a locked box in the Template Editor.
+- **Simulation:** 43/44 to 44/44 (new goal `locked-box-is-safe`). Its first version did not reach the box, so it was corrected and then confirmed to fail on the old code.
+- **Review:** approved. Follow-up: `locked-delete-button`.
+- **For you to decide:** nothing.
+
+### Cycle 5, 07:34: card-size-rest
+- **Operator notices:** going to another card shape and back gives the text its old size again, also after moving a box, changing tabs or reloading. Before, a 36px name came back at 14.5px. Single-line text stays centered when the card gets taller. Width and Height stop at 2400.
+- **Saved events:** the template has a new optional `designSize`. Older events work without it.
+- **Simulation:** 44/45 to 45/45 (new goal `card-size-and-back`, which failed before).
+- **Review:** first asked for a change (photos at the edge could hang off the card after changing shape), then approved. Follow-up: `card-size-hints`.
+- **For you to decide:** nothing.
+
+### Cycle 6, 07:37: static-label-sample
+- **Seen in the user's screenshot.** Widened slightly: all boxes said "Sample Text", not only the fixed labels.
+- **Operator notices:** without players, each box in the Template Editor shows the name of its field, fixed labels show their own text, and logos are visible.
+- **Simulation:** 45/46 to 46/46 (new goal `editor-names-boxes`, which failed before). `card-size-and-back` now picks the first box by position, because the text it looked for is gone.
+- **Review:** approved. Follow-up: `unnamed-field-box`.
+- **For you to decide:** nothing.
+
+**Run ended** after 6 of 6 cycles, none parked. All 46 goals pass. Cycles 1 and 2 are live (pull request 4). Cycles 3 to 6 are local commits, not pushed or merged.

@@ -316,6 +316,109 @@ async function smallLaptop(browser, fx) {
   });
 }
 
+// Padding that leaves no room for the line must not push the text down.
+async function textInMiddle(browser) {
+  await mustRun("low-box-text-centered", async () => {
+    const first = await open(browser);
+    const event = await stored(first);
+    await first.context().close();
+    const long = "Won the regional championship twice and finished in the top eight of the world finals";
+    event.players = [{ id: "one", values: { handle: "Ace", pronouns: "they/them", seed: "12", achievement1: "Top 8 Regionals", achievement2: long, funFact: "Coffee" } }];
+    event.selectedPlayerId = "one";
+    const page = await open(browser, ([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(event)]);
+    await page.getByTestId("card-preview").waitFor();
+    // How far the middle of each text is below the middle of its box, in card pixels.
+    const measure = (texts) => page.getByTestId("card-preview").evaluate((preview, texts) => {
+      const card = preview.getBoundingClientRect().width / 500;
+      return texts.map((wanted) => {
+        const text = [...preview.querySelectorAll("div")].find((el) => !el.children.length && el.textContent === wanted);
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const line = range.getBoundingClientRect(), box = text.parentElement.getBoundingClientRect();
+        return ((line.top + line.bottom) / 2 - (box.top + box.bottom) / 2) / card;
+      });
+    }, texts);
+    const offsets = await measure(["they/them", "12", "Top 8 Regionals", long]);
+    // A text box with room to spare keeps its text at the top.
+    const [story] = await measure(["Coffee"]);
+    goal("low-box-text-centered", offsets.every((v) => Math.abs(v) <= 1.5) && story < -10,
+      `pixels below the middle: ${offsets.map((v) => v.toFixed(1)).join(", ")}; story box ${story.toFixed(1)}`);
+    await page.context().close();
+  });
+}
+
+// Before there are players, the editor has to show which box is which.
+async function boxNames(browser) {
+  await mustRun("editor-names-boxes", async () => {
+    const page = await open(browser);
+    await page.getByRole("button", { name: /Template Editor/ }).click();
+    const texts = (await page.locator("div.absolute").allInnerTexts()).map((t) => t.trim()).filter(Boolean);
+    const { fields } = await stored(page);
+    const wanted = [...fields.map((f) => f.label), "Location", "Achievements", "Fun Fact"];
+    const missing = wanted.filter((label) => !texts.some((t) => t === label));
+    goal("editor-names-boxes", missing.length === 0 && texts.filter((t) => t === "Location").length === 2,
+      `shown: ${texts.join(" | ")}; missing: ${missing.join(", ") || "none"}`);
+    await page.context().close();
+  });
+}
+
+// A box moved on a landscape card, and a look at another tab, must not make the
+// text smaller once the card is portrait again.
+async function cardSizeAndBack(browser) {
+  await mustRun("card-size-and-back", async () => {
+    const page = await open(browser);
+    const editor = () => page.getByRole("button", { name: /Template Editor/ }).click();
+    await editor();
+    const template = async () => (await stored(page)).template;
+    const preset = (label) => page.locator("select").filter({ hasText: "Choose a size" }).selectOption({ label });
+    const fonts = (t) => t.elements.filter((e) => e.fontSize).map((e) => e.fontSize);
+    const before = fonts(await template());
+    await preset("Landscape (1920 × 1080)");
+    await page.locator("div.absolute").first().click();
+    await page.keyboard.press("ArrowRight");
+    await page.getByRole("button", { name: /Setup/ }).click();
+    await editor();
+    await preset("Portrait (500 × 700)");
+    const after = fonts(await template());
+    const kept = after.every((size, i) => Math.abs(size - before[i]) <= 0.3);
+    const width = page.getByLabel("Card width");
+    await width.fill("10800");
+    await width.press("Enter");
+    const largest = (await template()).width;
+    goal("card-size-and-back", kept && largest === 2400,
+      `text sizes ${before.slice(0, 3)} became ${after.slice(0, 3)}; width 10800 typed by mistake became ${largest}`);
+    await page.context().close();
+  });
+}
+
+// Locking a box protects it from the keyboard as well as from the mouse.
+async function lockedBox(browser) {
+  await mustRun("locked-box-is-safe", async () => {
+    const page = await open(browser);
+    await page.getByRole("button", { name: /Template Editor/ }).click();
+    const boxes = async () => (await stored(page)).template.elements;
+    await page.getByRole("button", { name: "Rectangle" }).click();
+    const count = (await boxes()).length;
+    const start = (await boxes()).at(-1);
+    // Keys only reach the box once the checkbox has lost the focus.
+    const press = async (...keys) => { await page.locator("#locked").blur({ timeout: 2000 }); for (const key of keys) await page.keyboard.press(key); };
+    await page.locator("#locked").check();
+    await press("ArrowRight", "Shift+ArrowDown", "Delete", "Backspace");
+    const kept = (await boxes()).at(-1);
+    const safe = (await boxes()).length === count && kept.id === start.id && kept.x === start.x && kept.y === start.y;
+    let unlocked = false;
+    if (safe) {
+      await page.locator("#locked").uncheck();
+      await press("ArrowRight");
+      const moved = (await boxes()).at(-1).x === start.x + 1;
+      await press("Delete");
+      unlocked = moved && (await boxes()).length === count - 1;
+    }
+    goal("locked-box-is-safe", safe && unlocked, `locked box stays: ${safe}, unlocked box moves and can be deleted: ${unlocked}`);
+    await page.context().close();
+  });
+}
+
 // Choosing another card size must take the boxes along.
 async function cardSize(browser) {
   await mustRun("card-size-scales-boxes", async () => {
@@ -1154,7 +1257,7 @@ try {
   if (!up) throw new Error("server did not start");
   stamp("server ready");
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
-  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), cardSize(browser), photosSurviveReload(browser, fx),
+  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), cardSize(browser), lockedBox(browser), cardSizeAndBack(browser), boxNames(browser), textInMiddle(browser), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
     designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), quickImports(browser), fineTuning(browser), zipInterrupted(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {
