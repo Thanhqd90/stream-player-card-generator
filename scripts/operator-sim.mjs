@@ -347,6 +347,35 @@ async function textInMiddle(browser) {
   });
 }
 
+// A box moved on a landscape card, and a look at another tab, must not make the
+// text smaller once the card is portrait again.
+async function cardSizeAndBack(browser) {
+  await mustRun("card-size-and-back", async () => {
+    const page = await open(browser);
+    const editor = () => page.getByRole("button", { name: /Template Editor/ }).click();
+    await editor();
+    const template = async () => (await stored(page)).template;
+    const preset = (label) => page.locator("select").filter({ hasText: "Choose a size" }).selectOption({ label });
+    const fonts = (t) => t.elements.filter((e) => e.fontSize).map((e) => e.fontSize);
+    const before = fonts(await template());
+    await preset("Landscape (1920 × 1080)");
+    await page.getByText("Sample Text").first().click();
+    await page.keyboard.press("ArrowRight");
+    await page.getByRole("button", { name: /Setup/ }).click();
+    await editor();
+    await preset("Portrait (500 × 700)");
+    const after = fonts(await template());
+    const kept = after.every((size, i) => Math.abs(size - before[i]) <= 0.3);
+    const width = page.getByLabel("Card width");
+    await width.fill("10800");
+    await width.press("Enter");
+    const largest = (await template()).width;
+    goal("card-size-and-back", kept && largest === 2400,
+      `text sizes ${before.slice(0, 3)} became ${after.slice(0, 3)}; width 10800 typed by mistake became ${largest}`);
+    await page.context().close();
+  });
+}
+
 // Locking a box protects it from the keyboard as well as from the mouse.
 async function lockedBox(browser) {
   await mustRun("locked-box-is-safe", async () => {
@@ -1213,7 +1242,7 @@ try {
   if (!up) throw new Error("server did not start");
   stamp("server ready");
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
-  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), cardSize(browser), lockedBox(browser), textInMiddle(browser), photosSurviveReload(browser, fx),
+  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), cardSize(browser), lockedBox(browser), cardSizeAndBack(browser), textInMiddle(browser), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
     designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), quickImports(browser), fineTuning(browser), zipInterrupted(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {

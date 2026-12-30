@@ -63,6 +63,67 @@ test("an image across the whole card still covers it", () => {
   expect(elements[0]).toMatchObject({ x: 0, y: 0, width: 1080, height: 1080 });
 });
 
+test("text gets its size back after another shape, even when a box was edited", () => {
+  const wide = scaleTemplate(card(element({ fontSize: 36 })), 1920, 1080);
+  const edited = {
+    ...wide,
+    elements: wide.elements.map((e) => ({ ...e, x: e.x + 5 })),
+  };
+  const back = scaleTemplate(edited, 500, 700);
+  expect(back.elements[0].fontSize).toBeCloseTo(36, 0);
+  expect(back.elements[0].height).toBe(40);
+});
+
+test("a photo placed on the edge of the other shape stays on the card", () => {
+  const wide = scaleTemplate(card(), 1920, 1080);
+  const photo = { type: "image", y: 20, width: 200, height: 100 } as const;
+  const { elements, width } = scaleTemplate(
+    {
+      ...wide,
+      elements: [
+        element({ ...photo, x: 20 }),
+        element({ ...photo, x: 1720 }),
+        element({ ...photo, x: 100, width: 1700, height: 900 }),
+      ],
+    },
+    500,
+    700,
+  );
+  for (const e of elements) {
+    expect(e.x).toBeGreaterThanOrEqual(0);
+    expect(e.y).toBeGreaterThanOrEqual(0);
+    expect(e.x + e.width).toBeLessThanOrEqual(width);
+  }
+  expect(elements[2].width / elements[2].height).toBeCloseTo(17 / 9, 1);
+});
+
+test("a photo that already hangs off the card keeps doing so", () => {
+  const { elements } = scaleTemplate(
+    card(element({ type: "image", x: -50, width: 100, height: 100 })),
+    1000,
+    1400,
+  );
+  expect(elements[0]).toMatchObject({ x: -100, width: 200 });
+});
+
+test("a line as high as its box stays that high, so the text stays centered", () => {
+  const { elements } = scaleTemplate(
+    card(element({ height: 40, fontSize: 20, lineHeight: 2 })),
+    500,
+    1400,
+  );
+  expect(elements[0]).toMatchObject({ height: 80, fontSize: 20, lineHeight: 4 });
+});
+
+test("other line heights are kept", () => {
+  const { elements } = scaleTemplate(
+    card(element({ height: 100, fontSize: 20, lineHeight: 1.5 })),
+    500,
+    1400,
+  );
+  expect(elements[0].lineHeight).toBe(1.5);
+});
+
 test("thin lines and borders never disappear, and absent styles stay absent", () => {
   const { elements } = scaleTemplate(
     card(element({ type: "shape", shapeType: "line", height: 1, borderWidth: 1 })),

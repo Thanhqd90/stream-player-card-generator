@@ -277,3 +277,10 @@ Unattended, asked for by the user for the next 4 hours. Up to 6 cycles, local co
 - **Simulation:** 43/44 to 44/44 (new goal `locked-box-is-safe`). Its first version did not reach the box, so it was corrected and then confirmed to fail on the old code.
 - **Review:** approved. Follow-up: `locked-delete-button`.
 - **For you to decide:** nothing.
+
+### Cycle 5, 07:34: card-size-rest
+- **Operator notices:** going to another card shape and back gives the text its old size again, also after moving a box, changing tabs or reloading. Before, a 36px name came back at 14.5px. Single-line text stays centered when the card gets taller. Width and Height stop at 2400.
+- **Saved events:** the template has a new optional `designSize`. Older events work without it.
+- **Simulation:** 44/45 to 45/45 (new goal `card-size-and-back`, which failed before).
+- **Review:** first asked for a change (photos at the edge could hang off the card after changing shape), then approved. Follow-up: `card-size-hints`.
+- **For you to decide:** nothing.

@@ -9,6 +9,7 @@ import { CardElementContent, getElementBoxStyle } from "../utils/renderCardEleme
 import { compressImageDataUrl } from "../utils/imageCompression";
 import {
   clampElementToBounds,
+  MAX_CARD_SIDE,
   resizeTemplateCanvas,
   scaleTemplate,
 } from "../utils/templateSize";
@@ -66,13 +67,15 @@ const SizeInput: React.FC<{
       type="number"
       aria-label={`Card ${label.toLowerCase()}`}
       min={50}
+      max={MAX_CARD_SIDE}
+      title={`From 50 to ${MAX_CARD_SIDE}`}
       value={typed ?? value}
       onChange={(e) => setTyped(e.target.value)}
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();
       }}
       onBlur={() => {
-        const size = Number(typed);
+        const size = Math.min(Number(typed), MAX_CARD_SIDE);
         setTyped(null);
         if (size > 0 && size !== value) onCommit(size);
       }}
@@ -165,10 +168,14 @@ const TemplateEditor: React.FC<TemplateEditorProps> = ({
     }
     const last = lastScaledRef.current;
     const from = last?.elements === template.elements ? last.from : template;
-    const { elements, ...size } = scaleTemplate(from, width, height);
-    lastScaledRef.current = { from, elements };
+    const scaled = scaleTemplate(from, width, height);
+    lastScaledRef.current = { from, elements: scaled.elements };
     onTemplateChange(
-      { ...template, width: size.width, height: size.height, elements },
+      {
+        ...scaled,
+        backgroundImage: template.backgroundImage,
+        backgroundColor: template.backgroundColor,
+      },
       true,
     );
   };

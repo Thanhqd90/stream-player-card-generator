@@ -3,6 +3,9 @@ export interface CardTemplate {
   name: string;
   width: number;
   height: number;
+  // The card size the layout was made for. Text is always scaled from its
+  // proportions, so going to another shape and back does not change its size.
+  designSize?: { width: number; height: number };
   backgroundImage?: string;
   // Fallback CSS background (solid color or gradient) shown when no
   // backgroundImage is set, so a template never looks like a blank box.
