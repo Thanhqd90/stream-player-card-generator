@@ -23,7 +23,9 @@ function fitText(text: HTMLElement, isLongText: boolean) {
   const fontSize = parseFloat(style.fontSize);
   const lineHeight = parseFloat(style.lineHeight) || fontSize * 1.2;
   const boxStyle = getComputedStyle(box);
-  const paddingTop = parseFloat(boxStyle.paddingTop);
+  // Text in the middle of a low box has the padding above it to use as well.
+  const isCentered = boxStyle.alignItems === "center";
+  const paddingTop = isCentered ? 0 : parseFloat(boxStyle.paddingTop);
   // Text is only cut off at the edge of the box, so it may run into the padding.
   const visibleHeight = box.clientHeight - paddingTop;
   // The space around the letters of a single line may be cut off. That is
@@ -31,13 +33,15 @@ function fitText(text: HTMLElement, isLongText: boolean) {
   const isLineCut =
     visibleHeight > 0 &&
     lineHeight / 2 + fontSize * (REACH_BELOW_MIDDLE - UNNOTICED) > visibleHeight;
-  const isTooTall = text.offsetHeight > Math.max(visibleHeight, lineHeight) + 1;
+  const isTooTall =
+    text.offsetHeight >
+    (isCentered ? lineHeight : Math.max(visibleHeight, lineHeight)) + 1;
   const isTooWide = () => text.scrollWidth > text.clientWidth;
   if (!isLineCut && !isTooTall && !isTooWide()) return;
 
   const roomInPadding = visibleHeight - parseFloat(boxStyle.paddingBottom);
   const room = isLineCut ? visibleHeight : Math.max(roomInPadding, lineHeight);
-  const isOneLine = !isLongText && room < lineHeight * 2;
+  const isOneLine = isCentered || (!isLongText && room < lineHeight * 2);
   if (isOneLine) {
     // Keep the line as tall as it was, so smaller text stays centered in it,
     // unless the line itself is too tall for the box.

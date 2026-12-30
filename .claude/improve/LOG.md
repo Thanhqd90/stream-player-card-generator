@@ -264,3 +264,10 @@ Unattended, asked for by the user for the next 4 hours. Up to 6 cycles, local co
 - **Simulation:** 41/42 to 42/42 (new goal `card-size-scales-boxes`, which failed before).
 - **Review:** approved. Follow-ups: `card-size-rest`, `low-text-in-boxes`, `static-label-sample`.
 - **For you to decide:** nothing.
+
+### Cycle 3, 07:30: low-text-in-boxes
+- **Spacing:** the user asked for shorter waits in this run, so cycles follow each other directly.
+- **Operator notices:** text sits in the middle of the achievement boxes and pills instead of on the bottom edge, also on existing cards.
+- **Simulation:** 42/43 to 43/43 (new goal `low-box-text-centered`, which failed before).
+- **Review:** approved. Follow-up: `low-box-rest`.
+- **For you to decide:** nothing.

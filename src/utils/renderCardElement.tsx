@@ -40,6 +40,15 @@ export const applyOpacityToColor = (
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 };
 
+// Padding can leave less room than one line of text needs. The line then goes in
+// the middle of the box, instead of being pushed against the bottom edge.
+const isLowerThanItsLine = (element: TemplateElement): boolean => {
+  if (element.type !== "text") return false;
+  const line = (element.fontSize ?? 16) * (element.lineHeight ?? 1.5);
+  const around = (element.padding ?? 0) + (element.borderWidth ?? 0);
+  return element.height - 2 * around < line;
+};
+
 // Box style shared by the live card render (PlayerCard) and the editor canvas,
 // so the editor is a true preview of what gets exported.
 export function getElementBoxStyle(
@@ -75,7 +84,10 @@ export function getElementBoxStyle(
     textTransform: element.textTransform || "none",
     fontFamily: element.fontFamily,
     display: "flex",
-    alignItems: element.type === "image" ? "center" : "flex-start",
+    alignItems:
+      element.type === "image" || isLowerThanItsLine(element)
+        ? "center"
+        : "flex-start",
     justifyContent:
       element.textAlign === "center"
         ? "center"

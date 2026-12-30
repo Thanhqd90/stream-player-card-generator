@@ -316,6 +316,37 @@ async function smallLaptop(browser, fx) {
   });
 }
 
+// Padding that leaves no room for the line must not push the text down.
+async function textInMiddle(browser) {
+  await mustRun("low-box-text-centered", async () => {
+    const first = await open(browser);
+    const event = await stored(first);
+    await first.context().close();
+    const long = "Won the regional championship twice and finished in the top eight of the world finals";
+    event.players = [{ id: "one", values: { handle: "Ace", pronouns: "they/them", seed: "12", achievement1: "Top 8 Regionals", achievement2: long, funFact: "Coffee" } }];
+    event.selectedPlayerId = "one";
+    const page = await open(browser, ([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(event)]);
+    await page.getByTestId("card-preview").waitFor();
+    // How far the middle of each text is below the middle of its box, in card pixels.
+    const measure = (texts) => page.getByTestId("card-preview").evaluate((preview, texts) => {
+      const card = preview.getBoundingClientRect().width / 500;
+      return texts.map((wanted) => {
+        const text = [...preview.querySelectorAll("div")].find((el) => !el.children.length && el.textContent === wanted);
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const line = range.getBoundingClientRect(), box = text.parentElement.getBoundingClientRect();
+        return ((line.top + line.bottom) / 2 - (box.top + box.bottom) / 2) / card;
+      });
+    }, texts);
+    const offsets = await measure(["they/them", "12", "Top 8 Regionals", long]);
+    // A text box with room to spare keeps its text at the top.
+    const [story] = await measure(["Coffee"]);
+    goal("low-box-text-centered", offsets.every((v) => Math.abs(v) <= 1.5) && story < -10,
+      `pixels below the middle: ${offsets.map((v) => v.toFixed(1)).join(", ")}; story box ${story.toFixed(1)}`);
+    await page.context().close();
+  });
+}
+
 // Choosing another card size must take the boxes along.
 async function cardSize(browser) {
   await mustRun("card-size-scales-boxes", async () => {
@@ -1154,7 +1185,7 @@ try {
   if (!up) throw new Error("server did not start");
   stamp("server ready");
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
-  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), cardSize(browser), photosSurviveReload(browser, fx),
+  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), cardSize(browser), textInMiddle(browser), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
     designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), quickImports(browser), fineTuning(browser), zipInterrupted(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {
