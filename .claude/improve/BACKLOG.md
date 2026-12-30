@@ -23,9 +23,11 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [x] **zip-cancel** Add a Cancel button to the ZIP export, and show its progress outside the Players tab. Edits made during an export are not in that ZIP; say so.
 - [x] **undo-steps-editor** Adding or deleting fields and boxes and changing the background within 0.6 seconds of each other are still undone together. Make each its own step, as for players and imports.
 - [x] **list-height** On a small laptop screen the player list is taller than the window, so "+ Add New Player" is out of view. Base its height on the window.
-- [ ] **list-height-short** In a very short desktop window (under about 500px, or with high zoom) the player list may spill onto "+ Add New Player", and the save warning can push the button just below the window. From the review; estimated, not tested.
-- [ ] **photo-field-order** With a logo field before the photo field, photos are imported into the logo. Prefer the field with id `playerPhoto`, then the first image field.
+- [x] **photo-field-order** With a logo field before the photo field, photos are imported into the logo. Prefer the field with id `playerPhoto`, then the first image field.
 - [ ] **locked-box-keys** Delete and the arrow keys still remove or move a locked box in the Template Editor. Locking should protect it from the keyboard too.
+- [ ] **photo-target-shown** Say in Bulk Upload Photos which field gets the photos, and let the operator choose when there are several image fields. A field called "Team Photo" can still be picked over "Headshot" if the built-in Player Photo field was deleted.
+- [ ] **photos-in-logo** Events hit by the old bug have player photos in the logo field. Offer to move or clear them for all players at once.
+- [ ] **list-height-short** In a very short desktop window (under about 500px, or with high zoom) the player list may spill onto "+ Add New Player", and the save warning can push the button just below the window. From the review; estimated, not tested.
 - [ ] **undo-steps-rest** Forward, Backward, the size presets and the Visible and Locked boxes are still merged into one undo step when clicked within 0.6 seconds.
 - [ ] **zip-bar** Show "Cancelling..." after Cancel. Keep the progress bar on the other tabs from moving the page while a box is being dragged, and from hiding behind the save warning.
 - [ ] **design-sample-fit** While drawing, long text samples do not shrink like the finished card does. A box a few pixels too low for three lines makes the text smaller without a hint. Show the fitted size, or say that the box is too low.

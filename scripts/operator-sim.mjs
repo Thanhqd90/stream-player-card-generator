@@ -316,6 +316,25 @@ async function smallLaptop(browser, fx) {
   });
 }
 
+// A team logo listed before the photo must not receive the players' photos.
+async function logoBeforePhoto(browser, fx) {
+  await mustRun("photos-skip-logo-field", async () => {
+    const first = await open(browser);
+    const event = await stored(first);
+    await first.context().close();
+    event.fields.unshift({ id: "team_logo", label: "Team Logo", type: "image" });
+    event.players = handles.slice(-2).map((handle, i) => ({ id: `p${i}`, values: { handle } }));
+    const page = await open(browser, ([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(event)]);
+    await page.setInputFiles("#bulk-photo-files", fx.photos.slice(-2));
+    await page.getByText(/Matched and updated 2 photos/).waitFor({ timeout: 15000 });
+    const { players } = await stored(page);
+    const count = (id) => players.filter((p) => p.values[id]).length;
+    goal("photos-skip-logo-field", count("playerPhoto") === 2 && count("team_logo") === 0,
+      `${count("playerPhoto")}/2 in Player Photo, ${count("team_logo")} in Team Logo`);
+    await page.context().close();
+  });
+}
+
 async function photosSurviveReload(browser, fx) {
   await mustRun("photos-survive-reload", async () => {
     const page = await open(browser);
@@ -1098,7 +1117,7 @@ try {
   if (!up) throw new Error("server did not start");
   stamp("server ready");
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
-  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), photosSurviveReload(browser, fx),
+  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
     designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), quickImports(browser), fineTuning(browser), zipInterrupted(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {

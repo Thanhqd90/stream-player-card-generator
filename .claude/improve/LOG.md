@@ -248,3 +248,12 @@ Unattended, asked for by the user for the next 4 hours. Up to 6 cycles, local co
 - **For you to decide:** nothing.
 
 **Run ended** after 6 of 6 cycles, none parked. All 40 goals pass. The commits are local: not pushed or merged. The live site still has the Backspace bug from cycle 5.
+
+## Run 2026-12-30, morning
+
+### Cycle 1, 07:08: photo-field-order
+- **Order:** taken before `list-height-short`, as announced to the user.
+- **Operator notices:** with a team logo field listed first, bulk photos now go into the player photo, and the "Without a photo" count looks at the right field.
+- **Simulation:** 40/41 to 41/41 (new goal `photos-skip-logo-field`, which failed before).
+- **Review:** approved. Follow-ups: `photo-target-shown`, `photos-in-logo`.
+- **For you to decide:** nothing.
