@@ -26,6 +26,14 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [x] **photo-field-order** With a logo field before the photo field, photos are imported into the logo. Prefer the field with id `playerPhoto`, then the first image field.
 - [x] **card-size-scales** Changing the card size leaves all boxes small in the corner. Reported by the user with a screenshot.
 - [x] **low-text-in-boxes** On the built-in card, text sits on the bottom edge of the achievement boxes and low in the two pills, because the padding leaves no room for the line. Seen in the user's screenshot. Center the text of single-line boxes. Existing events should benefit too.
+- [x] **zip-name-case** `Ace.png` and `ace.png` can both be in the ZIP and overwrite each other when extracted on Windows. Ignore case in `dedupeFileName`.
+- [ ] **field-ids** Two custom fields with the same label get the same id and overwrite each other.
+- [ ] **missing-ids** Imported event files may lack ids for the event or its players, so players cannot be told apart when editing or deleting. Add ids on import and load.
+- [ ] **event-import** Importing event JSON skips the migration for old versions and barely checks the contents.
+- [ ] **preview-escaping** The new-tab preview writes the handle into HTML unescaped, so a handle or shared event file can break the page or run script.
+- [ ] **last-saved** "Last saved" never changes, because the save time is not put back into state. Show the last successful save, or "Not saved" after a failure, so it cannot contradict the save warning.
+- [ ] **zip-reserved-names** Handles that Windows reserves, such as CON or NUL, give card files that may not extract. Add something to the name.
+- [ ] **zip-names-explained** After the ZIP export, say which players' cards got " (2)" in the name, so the wrong card does not go on stream.
 - [ ] **low-box-rest** A text box with a very large padding now keeps long text on one line, even if two lines would be visible. Sample text in narrow low boxes wraps and is clipped in the editor and drawing dialog, unlike on the finished card.
 - [x] **locked-box-keys** Delete and the arrow keys still remove or move a locked box in the Template Editor. Locking should protect it from the keyboard too.
 - [ ] **locked-delete-button** The Delete button in the side panel still removes a locked box. Disable it, or say "Unlock to delete".
@@ -46,7 +54,6 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [ ] **design-undo-styles** In the drawing dialog, Ctrl+Z after changing a style removes the last box instead of reverting the style, and there is no redo. Make it take back the last change of any kind.
 - [ ] **replace-event-asks** Import Event and Reset silently drop text that is typed in the player form but not saved. Mention it in the question before replacing the event.
 - [ ] **photo-input-stays** After "Add Player", the photo input still shows the last file name, and picking that same file for the next player does nothing. Empty it.
-- [ ] **missing-ids** Imported event files may lack ids for the event or its players, so players cannot be told apart when editing or deleting. Add ids on import and load.
 - [x] **reimport** Importing a corrected spreadsheet adds 100 duplicates. Offer to update players by handle and keep their photos.
 - [x] **reimport-shared-handles** When a handle in a corrected spreadsheet is shared by several players, those rows are left out. Say how many rows were not imported, and disable the button when there is nothing to update or add. Offer to remove duplicates from an event that was imported twice.
 - [x] **reimport-preview** Before updating from a spreadsheet, name the players that will be added and those not in the file. A corrected handle looks like a new player without a photo; let the operator link it to the old one.
@@ -64,14 +71,9 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [x] **text-overflow** Long handles are cut off without warning, also in boxes drawn on a design. Offer shrink-to-fit per text element and flag the cards that overflow.
 - [x] **security-updates** Update `next` and `eslint-config-next` to 16.5.3 and `papaparse` to 5.7.2: npm audit reports a critical advisory in the installed Next.js. Read the upgrade notes first.
 - [x] **deleted-player-edit** Deleting the player being edited leaves `editingPlayer` set in `page.tsx`, so saving the form does nothing and loses the entry.
-- [ ] **preview-escaping** The new-tab preview writes the handle into HTML unescaped, so a handle or shared event file can break the page or run script.
-- [ ] **event-import** Importing event JSON skips the migration for old versions and barely checks the contents.
 - [ ] **clamp-size** `clampElementToBounds` limits width and height using the position before clamping, so elements off the edge shrink to 20px.
-- [ ] **last-saved** "Last saved" never changes, because the save time is not put back into state. Show the last successful save, or "Not saved" after a failure, so it cannot contradict the save warning.
-- [ ] **field-ids** Two custom fields with the same label get the same id and overwrite each other.
 - [x] **zip-progress** Exporting 100 cards takes about 20 seconds with no progress shown, and leaving the Players tab and coming back allows a second export to start. Show "37 of 100" and block double exports.
 - [ ] **zip-broken-art** If the logo or another template image is broken, every card fails and the message blames 100 player photos. Name the template art instead and keep the list short.
-- [ ] **zip-name-case** `Ace.png` and `ace.png` can both be in the ZIP and overwrite each other when extracted on Windows. Ignore case in `dedupeFileName`.
 - [x] **design-export-load** Measured on 2026-12-27, see the log. It works; the two items below would make it lighter.
 - [x] **export-size** Cards are always exported at twice the design size, so a 1080 × 2048 design gives 2160 × 4096 files of 3 to 5MB. Offer "same size as the design" as well.
 - [ ] **export-size-undo** Changing the PNG size is an undo step, so Ctrl+Z after it reverts the size first and not the last edit. Keep it out of the undo history.

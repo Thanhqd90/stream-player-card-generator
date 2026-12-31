@@ -293,3 +293,12 @@ Unattended, asked for by the user for the next 4 hours. Up to 6 cycles, local co
 - **For you to decide:** nothing.
 
 **Run ended** after 6 of 6 cycles, none parked. All 46 goals pass. Cycles 1 and 2 are live (pull request 4). Cycles 3 to 6 are local commits, not pushed or merged.
+
+## Run 2026-12-31, morning
+- **Order:** items that can lose work or spoil an export were moved to the top. Cycles follow each other directly, as the user asked in the last run.
+
+### Cycle 1, 10:28: zip-name-case
+- **Operator notices:** cards of players such as "Ace" and "ace" no longer overwrite each other when the ZIP is extracted on Windows or Mac. The second is called "ace (2).png".
+- **Simulation:** 46/46 before and after; the item has unit tests that failed before. `zip-can-be-cancelled` failed once under load because of a 2 second click limit. It now has the normal 8 seconds and checks the same things.
+- **Review:** approved. Follow-ups: `zip-reserved-names`, `zip-names-explained`.
+- **For you to decide:** nothing.

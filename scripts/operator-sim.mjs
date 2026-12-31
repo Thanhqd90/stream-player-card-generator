@@ -1120,7 +1120,7 @@ async function zipInterrupted(browser) {
     await page.close({ runBeforeUnload: true });
     for (let i = 0; i < 20 && !asked.length && !page.isClosed(); i++) await new Promise((r) => setTimeout(r, 50));
     goal("zip-close-asks", asked.includes("beforeunload"), `asked before closing during an export: ${asked.includes("beforeunload")}`);
-    await page.getByRole("button", { name: "Cancel export" }).click({ timeout: 2000 });
+    await page.getByRole("button", { name: "Cancel export" }).click();
     await progress.waitFor({ state: "detached", timeout: 5000 });
     await page.getByRole("button", { name: /Players & Export/ }).click();
     const again = await exportAll.isEnabled();
