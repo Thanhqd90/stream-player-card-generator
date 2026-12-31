@@ -14,6 +14,7 @@ import ExportButtons, {
 import FieldManager from "../components/FieldManager";
 import TemplateEditor from "../components/TemplateEditor";
 import BackgroundUploader from "../components/BackgroundUploader";
+import LastSaved from "../components/LastSaved";
 import SaveWarning from "../components/SaveWarning";
 import DesignSetup from "../components/DesignSetup";
 import ThemeToggle from "../components/ThemeToggle";
@@ -165,9 +166,7 @@ export default function Home() {
                     ↷ Redo
                   </button>
                 </div>
-                <span className={`text-sm ${themeClasses.muted}`}>
-                  Last saved: {new Date(event.updatedAt).toLocaleString()}
-                </span>
+                <LastSaved updatedAt={event.updatedAt} />
                 <button
                   onClick={resetEvent}
                   className={`px-3 py-1 rounded text-sm transition-colors ${themeClasses.button.danger}`}

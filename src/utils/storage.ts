@@ -24,9 +24,17 @@ export function subscribeToSaveStatus(listener: () => void): () => void {
   };
 }
 
-function setSaveStatus(status: SaveStatus): void {
-  if (status === saveStatus) return;
+let lastSavedAt: number | null = null;
+
+// When the event was last stored since the page was opened.
+export function getLastSavedAt(): number | null {
+  return lastSavedAt;
+}
+
+function setSaveStatus(status: SaveStatus, savedAt = lastSavedAt): void {
+  if (status === saveStatus && savedAt === lastSavedAt) return;
   saveStatus = status;
+  lastSavedAt = savedAt;
   saveStatusListeners.forEach((listener) => listener());
 }
 
@@ -48,7 +56,7 @@ export async function saveEventToStorage(event: SavedEvent): Promise<void> {
     pendingEvent = null;
     try {
       await writeRecord(EVENT_KEY, next);
-      setSaveStatus("ok");
+      setSaveStatus("ok", Date.now());
     } catch (error) {
       setSaveStatus("save-failed");
       console.error("Failed to save event:", error);

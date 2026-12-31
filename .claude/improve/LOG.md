@@ -321,3 +321,9 @@ Unattended, asked for by the user for the next 4 hours. Up to 6 cycles, local co
 - **Simulation:** 48/49 to 49/49 (new goal `preview-tab-is-safe`, which failed before: the code ran).
 - **Review:** approved, no follow-ups.
 - **For you to decide:** nothing.
+
+### Cycle 5, 10:36: last-saved
+- **Operator notices:** "Last saved" shows the time of the last real save, and "Not saved" when saving fails. Before, it stayed at the time the event was opened.
+- **Simulation:** 49/50 to 50/50 (new goal `last-saved-is-true`, which failed before).
+- **Review:** approved. Follow-up: `not-saved-since`; `two-tabs` was already listed.
+- **For you to decide:** nothing.

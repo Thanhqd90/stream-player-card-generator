@@ -347,6 +347,29 @@ async function textInMiddle(browser) {
   });
 }
 
+// "Last saved" must follow every save, and must not claim one that failed.
+async function lastSaved(browser) {
+  await mustRun("last-saved-is-true", async () => {
+    const page = await open(browser);
+    await stored(page);
+    const label = page.locator("header").getByText(/Last saved|Not saved/);
+    const before = await label.innerText();
+    await page.waitForTimeout(1100); // The time is shown in whole seconds.
+    await page.getByRole("button", { name: /Setup/ }).click();
+    const name = page.getByLabel("Event Name");
+    await name.fill("Finals");
+    await stored(page);
+    const after = await label.innerText();
+    await page.evaluate(() => { IDBObjectStore.prototype.put = () => { throw new DOMException("full", "QuotaExceededError"); }; });
+    await name.fill("Grand Finals");
+    await page.getByText(/changes are not saved/i).waitFor();
+    const failed = await label.innerText();
+    goal("last-saved-is-true", before !== after && /^Last saved/.test(after) && failed === "Not saved",
+      `at first: "${before}", after a change: "${after}", when saving fails: "${failed}"`);
+    await page.context().close();
+  });
+}
+
 // Handles come from sign-up forms, so they may contain anything, even code.
 async function previewTab(browser) {
   await mustRun("preview-tab-is-safe", async () => {
@@ -1337,7 +1360,7 @@ try {
   if (!up) throw new Error("server did not start");
   stamp("server ready");
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
-  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), cardSize(browser), lockedBox(browser), cardSizeAndBack(browser), boxNames(browser), sameFieldNames(browser), oddEventFiles(browser), previewTab(browser), textInMiddle(browser), photosSurviveReload(browser, fx),
+  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), cardSize(browser), lockedBox(browser), cardSizeAndBack(browser), boxNames(browser), sameFieldNames(browser), oddEventFiles(browser), previewTab(browser), lastSaved(browser), textInMiddle(browser), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
     designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), quickImports(browser), fineTuning(browser), zipInterrupted(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {
