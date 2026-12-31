@@ -27,11 +27,13 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [x] **card-size-scales** Changing the card size leaves all boxes small in the corner. Reported by the user with a screenshot.
 - [x] **low-text-in-boxes** On the built-in card, text sits on the bottom edge of the achievement boxes and low in the two pills, because the padding leaves no room for the line. Seen in the user's screenshot. Center the text of single-line boxes. Existing events should benefit too.
 - [x] **zip-name-case** `Ace.png` and `ace.png` can both be in the ZIP and overwrite each other when extracted on Windows. Ignore case in `dedupeFileName`.
-- [ ] **field-ids** Two custom fields with the same label get the same id and overwrite each other.
+- [x] **field-ids** Two custom fields with the same label get the same id and overwrite each other.
 - [ ] **missing-ids** Imported event files may lack ids for the event or its players, so players cannot be told apart when editing or deleting. Add ids on import and load.
 - [ ] **event-import** Importing event JSON skips the migration for old versions and barely checks the contents.
 - [ ] **preview-escaping** The new-tab preview writes the handle into HTML unescaped, so a handle or shared event file can break the page or run script.
 - [ ] **last-saved** "Last saved" never changes, because the save time is not put back into state. Show the last successful save, or "Not saved" after a failure, so it cannot contradict the save warning.
+- [ ] **same-field-names** Two fields with the same name look identical in the player form, editor and spreadsheet import. Refuse the name or call the second one "Team 2", and say why.
+- [ ] **deleted-field-returns** Deleting a field keeps its values and boxes, so a new field with the same name brings the old data back. Say so when deleting, or clear the data with an undo.
 - [ ] **zip-reserved-names** Handles that Windows reserves, such as CON or NUL, give card files that may not extract. Add something to the name.
 - [ ] **zip-names-explained** After the ZIP export, say which players' cards got " (2)" in the name, so the wrong card does not go on stream.
 - [ ] **low-box-rest** A text box with a very large padding now keeps long text on one line, even if two lines would be visible. Sample text in narrow low boxes wraps and is clipped in the editor and drawing dialog, unlike on the finished card.

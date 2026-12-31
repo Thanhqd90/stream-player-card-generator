@@ -347,6 +347,32 @@ async function textInMiddle(browser) {
   });
 }
 
+// Two fields with the same name, for example two "Team" fields, stay separate.
+async function sameFieldNames(browser) {
+  await mustRun("same-name-fields-separate", async () => {
+    const page = await open(browser);
+    await page.getByRole("button", { name: /Setup/ }).click();
+    const fields = async () => (await stored(page)).fields;
+    const count = (await fields()).length;
+    for (let i = 0; i < 2; i++) {
+      await page.getByPlaceholder("Field Label").fill("Team");
+      await page.getByRole("button", { name: "Add Field" }).click();
+    }
+    const added = (await fields()).slice(count);
+    await page.getByRole("button", { name: /Players & Export/ }).click();
+    const inputs = page.getByPlaceholder("Enter team");
+    await inputs.nth(0).fill("Red");
+    await inputs.nth(1).fill("Blue");
+    const values = [await inputs.nth(0).inputValue(), await inputs.nth(1).inputValue()];
+    await page.getByRole("button", { name: /Setup/ }).click();
+    await page.getByRole("button", { name: "Delete", exact: true }).last().click();
+    const left = (await fields()).length - count;
+    goal("same-name-fields-separate", new Set(added.map((f) => f.id)).size === 2 && values.join() === "Red,Blue" && left === 1,
+      `ids: ${added.map((f) => f.id).join(", ")}; typed Red and Blue, shown: ${values.join(" and ")}; left after deleting one: ${left}`);
+    await page.context().close();
+  });
+}
+
 // Before there are players, the editor has to show which box is which.
 async function boxNames(browser) {
   await mustRun("editor-names-boxes", async () => {
@@ -1257,7 +1283,7 @@ try {
   if (!up) throw new Error("server did not start");
   stamp("server ready");
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
-  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), cardSize(browser), lockedBox(browser), cardSizeAndBack(browser), boxNames(browser), textInMiddle(browser), photosSurviveReload(browser, fx),
+  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), cardSize(browser), lockedBox(browser), cardSizeAndBack(browser), boxNames(browser), sameFieldNames(browser), textInMiddle(browser), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
     designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), quickImports(browser), fineTuning(browser), zipInterrupted(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {

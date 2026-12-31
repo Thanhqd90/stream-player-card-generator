@@ -302,3 +302,9 @@ Unattended, asked for by the user for the next 4 hours. Up to 6 cycles, local co
 - **Simulation:** 46/46 before and after; the item has unit tests that failed before. `zip-can-be-cancelled` failed once under load because of a 2 second click limit. It now has the normal 8 seconds and checks the same things.
 - **Review:** approved. Follow-ups: `zip-reserved-names`, `zip-names-explained`.
 - **For you to decide:** nothing.
+
+### Cycle 2, 10:30: field-ids
+- **Operator notices:** two custom fields with the same name keep separate values. Before, typing in one changed the other, and deleting one deleted both.
+- **Simulation:** 46/47 to 47/47 (new goal `same-name-fields-separate`, which failed before).
+- **Review:** approved. Follow-ups: `same-field-names`, `deleted-field-returns`.
+- **For you to decide:** nothing.
