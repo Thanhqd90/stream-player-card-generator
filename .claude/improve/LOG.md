@@ -315,3 +315,9 @@ Unattended, asked for by the user for the next 4 hours. Up to 6 cycles, local co
 - **Simulation:** 47/48 to 48/48 (new goal `event-files-are-checked`, which failed before). Lint errors 12 to 11, baseline lowered.
 - **Review:** first asked for a change: events of version 2 lost all player data in the conversion, on import (new) and when opened from the oldest storage (since long ago). Fixed with tests, then approved. Follow-ups: `import-summary`, and `damaged-event` was already listed.
 - **For you to decide:** nothing.
+
+### Cycle 4, 10:35: preview-escaping
+- **Operator notices:** nothing, unless a handle from a sign-up form or shared event file contained code. That code ran in the preview tab and could reach the app. Now it is shown as plain text.
+- **Simulation:** 48/49 to 49/49 (new goal `preview-tab-is-safe`, which failed before: the code ran).
+- **Review:** approved, no follow-ups.
+- **For you to decide:** nothing.

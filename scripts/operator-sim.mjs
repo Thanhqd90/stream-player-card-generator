@@ -347,6 +347,29 @@ async function textInMiddle(browser) {
   });
 }
 
+// Handles come from sign-up forms, so they may contain anything, even code.
+async function previewTab(browser) {
+  await mustRun("preview-tab-is-safe", async () => {
+    const first = await open(browser);
+    const event = await stored(first);
+    await first.context().close();
+    const handle = '"></title><script>window.opener.document.title = "taken over"</script><b>Ace';
+    event.players = [{ id: "one", values: { handle } }];
+    event.selectedPlayerId = "one";
+    const page = await open(browser, ([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(event)]);
+    const [tab] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: /Preview/ }).click()]);
+    const image = tab.locator("img");
+    await image.waitFor();
+    const alt = await image.getAttribute("alt");
+    const width = await image.evaluate((img) => img.decode().then(() => img.naturalWidth));
+    const safe = (await page.title()) !== "taken over";
+    const title = await tab.title();
+    goal("preview-tab-is-safe", safe && title.includes(handle) && alt.includes(handle) && width === 1000,
+      `code in a handle ran: ${!safe}, full handle in the title: ${title.includes(handle)}, card shown at ${width}px`);
+    await page.context().close();
+  });
+}
+
 // An event file from an older version, or one put together by hand.
 async function oddEventFiles(browser) {
   await mustRun("event-files-are-checked", async () => {
@@ -1314,7 +1337,7 @@ try {
   if (!up) throw new Error("server did not start");
   stamp("server ready");
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
-  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), cardSize(browser), lockedBox(browser), cardSizeAndBack(browser), boxNames(browser), sameFieldNames(browser), oddEventFiles(browser), textInMiddle(browser), photosSurviveReload(browser, fx),
+  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), cardSize(browser), lockedBox(browser), cardSizeAndBack(browser), boxNames(browser), sameFieldNames(browser), oddEventFiles(browser), previewTab(browser), textInMiddle(browser), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
     designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), quickImports(browser), fineTuning(browser), zipInterrupted(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {

@@ -93,7 +93,7 @@ const ExportButtons: React.FC<ExportButtonsProps> = ({
           <!DOCTYPE html>
           <html>
             <head>
-              <title>Player Card Preview - ${selectedPlayer.values.handle || "Player"}</title>
+              <title>Player Card Preview</title>
               <style>
                 body {
                   margin: 0;
@@ -130,13 +130,19 @@ const ExportButtons: React.FC<ExportButtonsProps> = ({
             <body>
               <div class="container">
                 <h1 class="title">Player Card Preview</h1>
-                <img src="${dataUrl}" alt="Player Card for ${selectedPlayer.values.handle || "Player"}" />
+                <img />
                 <p class="close-hint">Close this tab when done viewing</p>
               </div>
             </body>
           </html>
         `);
         newTab.document.close();
+        // A handle can contain anything, so it must not be part of the HTML.
+        const handle = selectedPlayer.values.handle || "Player";
+        newTab.document.title = `Player Card Preview - ${handle}`;
+        const image = newTab.document.querySelector("img")!;
+        image.alt = `Player Card for ${handle}`;
+        image.src = dataUrl;
       } else {
         alert("Failed to open preview tab. Please allow popups for this site.");
       }
