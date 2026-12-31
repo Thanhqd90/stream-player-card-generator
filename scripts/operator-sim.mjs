@@ -347,6 +347,37 @@ async function textInMiddle(browser) {
   });
 }
 
+// An event file from an older version, or one put together by hand.
+async function oddEventFiles(browser) {
+  await mustRun("event-files-are-checked", async () => {
+    const page = await open(browser);
+    const setup = () => page.getByRole("button", { name: /Setup/ }).click();
+    const upload = async (content) => {
+      await setup();
+      await page.setInputFiles("#import-json", { name: "event.json", mimeType: "application/json", buffer: Buffer.from(content) });
+      await page.getByText(/imported successfully|Import failed/).waitFor();
+      return page.getByText(/imported successfully|Import failed/).innerText();
+    };
+    // Broken files must be refused, and the event kept.
+    const before = await stored(page);
+    const refused = await upload(JSON.stringify({ ...before, players: [null] }));
+    const alive = (await page.getByRole("button", { name: /Players & Export/ }).count()) === 1 && (await stored(page)).id === before.id;
+    let opened = "not tried", names = [], left = [];
+    if (alive) {
+      opened = await upload(JSON.stringify({ version: 1, name: "Old", players: [{ handle: "Ace" }, { handle: "Bee" }] }));
+      names = (await stored(page)).players.map((p) => p.values?.handle);
+      if (names[0]) {
+        await page.getByRole("button", { name: /Players & Export/ }).click();
+        await page.getByTitle("Delete player").first().click();
+        left = (await stored(page)).players.map((p) => p.values.handle);
+      }
+    }
+    goal("event-files-are-checked", /failed/.test(refused) && alive && names.join() === "Ace,Bee" && left.join() === "Bee",
+      `broken file: "${refused}", event kept: ${alive}; old file: "${opened}", players ${names.join(", ")}, after deleting the first: ${left.join(", ")}`);
+    await page.context().close();
+  });
+}
+
 // Two fields with the same name, for example two "Team" fields, stay separate.
 async function sameFieldNames(browser) {
   await mustRun("same-name-fields-separate", async () => {
@@ -1283,7 +1314,7 @@ try {
   if (!up) throw new Error("server did not start");
   stamp("server ready");
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
-  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), cardSize(browser), lockedBox(browser), cardSizeAndBack(browser), boxNames(browser), sameFieldNames(browser), textInMiddle(browser), photosSurviveReload(browser, fx),
+  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), cardSize(browser), lockedBox(browser), cardSizeAndBack(browser), boxNames(browser), sameFieldNames(browser), oddEventFiles(browser), textInMiddle(browser), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
     designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), quickImports(browser), fineTuning(browser), zipInterrupted(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {

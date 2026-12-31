@@ -28,10 +28,12 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [x] **low-text-in-boxes** On the built-in card, text sits on the bottom edge of the achievement boxes and low in the two pills, because the padding leaves no room for the line. Seen in the user's screenshot. Center the text of single-line boxes. Existing events should benefit too.
 - [x] **zip-name-case** `Ace.png` and `ace.png` can both be in the ZIP and overwrite each other when extracted on Windows. Ignore case in `dedupeFileName`.
 - [x] **field-ids** Two custom fields with the same label get the same id and overwrite each other.
-- [ ] **missing-ids** Imported event files may lack ids for the event or its players, so players cannot be told apart when editing or deleting. Add ids on import and load.
-- [ ] **event-import** Importing event JSON skips the migration for old versions and barely checks the contents.
+- [x] **missing-ids** Imported event files may lack ids for the event or its players, so players cannot be told apart when editing or deleting. Add ids on import and load.
 - [ ] **preview-escaping** The new-tab preview writes the handle into HTML unescaped, so a handle or shared event file can break the page or run script.
 - [ ] **last-saved** "Last saved" never changes, because the save time is not put back into state. Show the last successful save, or "Not saved" after a failure, so it cannot contradict the save warning.
+- [ ] **damaged-event** When a saved event is damaged, the operator gets a blank event with no explanation. Say so, and let them download the kept `damaged-event-*` copy.
+- [ ] **import-summary** After importing an event, say how many players and photos it has. When a file is refused, add that the current event was not changed and what to try.
+- [x] **event-import** Importing event JSON skips the migration for old versions and barely checks the contents.
 - [ ] **same-field-names** Two fields with the same name look identical in the player form, editor and spreadsheet import. Refuse the name or call the second one "Team 2", and say why.
 - [ ] **deleted-field-returns** Deleting a field keeps its values and boxes, so a new field with the same name brings the old data back. Say so when deleting, or clear the data with an undo.
 - [ ] **zip-reserved-names** Handles that Windows reserves, such as CON or NUL, give card files that may not extract. Add something to the name.
@@ -87,6 +89,5 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [ ] **csv-photo-column** A column such as "Photo" that holds file names becomes a text field. Default it to "Do not import" and point to the bulk photo upload.
 - [ ] **tool-security-updates** npm audit still reports 19 advisories, none in Next.js or Papa Parse. Run `npm audit fix` without `--force`, and update `vitest` to 4.1.12, which fits the installed `@types/node`. Check that nothing else in `package.json` moves.
 - [ ] **agents-file** Next.js 16.5 rewrites its block in `AGENTS.md` when the dev server starts, which would leave uncommitted changes and stop an unattended run. Start it once and commit the result, or turn it off in `next.config.ts`.
-- [ ] **damaged-event** When a saved event is damaged, the operator gets a blank event with no explanation. Say so, and let them download the kept `damaged-event-*` copy.
 - [ ] **two-tabs** With the event open in two tabs, an old tab can overwrite newer work. Warn the operator.
 - [ ] [ask] **xlsx** Import .xlsx directly. Needs a new dependency.

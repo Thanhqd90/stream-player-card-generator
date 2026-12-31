@@ -308,3 +308,10 @@ Unattended, asked for by the user for the next 4 hours. Up to 6 cycles, local co
 - **Simulation:** 46/47 to 47/47 (new goal `same-name-fields-separate`, which failed before).
 - **Review:** approved. Follow-ups: `same-field-names`, `deleted-field-returns`.
 - **For you to decide:** nothing.
+
+### Cycle 3, 10:31: missing-ids and event-import
+- **Two items in one cycle:** both are solved by one function that every loaded or imported event passes through (`readEvent`).
+- **Operator notices:** a broken event file is refused with a message. Before, it could take the whole page down. Event files from the first versions open with their players. Players, fields and boxes without an id, or with the same one, can be told apart; fields that shared a value both keep it.
+- **Simulation:** 47/48 to 48/48 (new goal `event-files-are-checked`, which failed before). Lint errors 12 to 11, baseline lowered.
+- **Review:** first asked for a change: events of version 2 lost all player data in the conversion, on import (new) and when opened from the oldest storage (since long ago). Fixed with tests, then approved. Follow-ups: `import-summary`, and `damaged-event` was already listed.
+- **For you to decide:** nothing.
