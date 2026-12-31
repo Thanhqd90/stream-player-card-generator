@@ -347,6 +347,45 @@ async function textInMiddle(browser) {
   });
 }
 
+// A saved event that cannot be opened must not vanish without a word.
+async function damagedEvent(browser) {
+  await mustRun("damaged-event-is-offered", async () => {
+    const page = await open(browser);
+    await stored(page);
+    const damage = { version: 3, name: "Finals", players: [null, { id: "1", values: { handle: "Ace" } }] };
+    await page.evaluate((event) => new Promise((resolve, reject) => {
+      const open = indexedDB.open("player-card-generator", 1);
+      open.onsuccess = () => {
+        const change = open.result.transaction("events", "readwrite");
+        change.objectStore("events").put(event, "saved-event");
+        change.oncomplete = () => { open.result.close(); resolve(); };
+        change.onabort = reject;
+      };
+    }), damage);
+    await page.reload();
+    const notice = page.getByText(/could not be opened/);
+    const told = await notice.waitFor({ timeout: 4000 }).then(() => true, () => false);
+    let copied = false, stays = false, gone = false;
+    if (told) {
+      // The new event works and is saved, and the notice survives a reload.
+      await stored(page);
+      await page.reload();
+      stays = await notice.waitFor({ timeout: 4000 }).then(() => true, () => false);
+      const [d] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download the copy" }).click()]);
+      copied = (await readFile(await d.path(), "utf8")).includes('"Ace"');
+      await page.getByRole("button", { name: "Delete the copy" }).click();
+      await notice.waitFor({ state: "detached", timeout: 4000 });
+      await page.reload();
+      await page.getByText("Players & Export").waitFor();
+      await stored(page);
+      gone = (await notice.count()) === 0;
+    }
+    goal("damaged-event-is-offered", told && stays && copied && gone,
+      `told: ${told}, still there after a reload: ${stays}, copy has the players: ${copied}, gone after deleting it: ${gone}`);
+    await page.context().close();
+  });
+}
+
 // "Last saved" must follow every save, and must not claim one that failed.
 async function lastSaved(browser) {
   await mustRun("last-saved-is-true", async () => {
@@ -1360,7 +1399,7 @@ try {
   if (!up) throw new Error("server did not start");
   stamp("server ready");
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
-  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), cardSize(browser), lockedBox(browser), cardSizeAndBack(browser), boxNames(browser), sameFieldNames(browser), oddEventFiles(browser), previewTab(browser), lastSaved(browser), textInMiddle(browser), photosSurviveReload(browser, fx),
+  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), cardSize(browser), lockedBox(browser), cardSizeAndBack(browser), boxNames(browser), sameFieldNames(browser), oddEventFiles(browser), previewTab(browser), lastSaved(browser), damagedEvent(browser), textInMiddle(browser), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
     designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), quickImports(browser), fineTuning(browser), zipInterrupted(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {

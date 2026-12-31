@@ -327,3 +327,11 @@ Unattended, asked for by the user for the next 4 hours. Up to 6 cycles, local co
 - **Simulation:** 49/50 to 50/50 (new goal `last-saved-is-true`, which failed before).
 - **Review:** approved. Follow-up: `not-saved-since`; `two-tabs` was already listed.
 - **For you to decide:** nothing.
+
+### Cycle 6, 10:37: damaged-event
+- **Operator notices:** if a saved event is too damaged to open, a notice says so and offers the copy the app kept, for download or deletion. It stays until the copy is deleted. Before, the operator only saw an empty event.
+- **Simulation:** 50/51 to 51/51 (new goal `damaged-event-is-offered`, which failed before).
+- **Review:** approved. Follow-up: `damaged-event-rest`.
+- **For you to decide:** nothing.
+
+**Run ended** after 6 of 6 cycles, none parked. All 51 goals pass. The commits are local: not pushed or merged.

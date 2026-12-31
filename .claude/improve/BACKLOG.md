@@ -31,7 +31,8 @@ In priority order. `improve-step` takes the first open item. Reorder freely.
 - [x] **missing-ids** Imported event files may lack ids for the event or its players, so players cannot be told apart when editing or deleting. Add ids on import and load.
 - [x] **preview-escaping** The new-tab preview writes the handle into HTML unescaped, so a handle or shared event file can break the page or run script.
 - [x] **last-saved** "Last saved" never changes, because the save time is not put back into state. Show the last successful save, or "Not saved" after a failure, so it cannot contradict the save warning.
-- [ ] **damaged-event** When a saved event is damaged, the operator gets a blank event with no explanation. Say so, and let them download the kept `damaged-event-*` copy.
+- [x] **damaged-event** When a saved event is damaged, the operator gets a blank event with no explanation. Say so, and let them download the kept `damaged-event-*` copy.
+- [ ] **damaged-event-rest** Say that the downloaded copy cannot be imported as it is, or recover the readable players from it. Show the date of the copy, and how many there are. Handle a copy that was already deleted in another tab.
 - [ ] **two-tabs** With the event open in two tabs, an old tab can overwrite newer work. Warn the operator.
 - [ ] **not-saved-since** When saving fails, show since when, for example "Not saved since 10:36", so the operator knows what is at risk.
 - [ ] **import-summary** After importing an event, say how many players and photos it has. When a file is refused, add that the current event was not changed and what to try.

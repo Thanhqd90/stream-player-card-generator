@@ -38,6 +38,14 @@ export function readRecord(key: string): Promise<unknown> {
   return run("readonly", (store) => store.get(key));
 }
 
+export async function listKeys(): Promise<string[]> {
+  return (await run("readonly", (store) => store.getAllKeys())).map(String);
+}
+
+export async function deleteRecord(key: string): Promise<void> {
+  await run("readwrite", (store) => store.delete(key));
+}
+
 export async function writeRecord(key: string, value: unknown): Promise<void> {
   await run("readwrite", (store) => store.put(value, key));
 }

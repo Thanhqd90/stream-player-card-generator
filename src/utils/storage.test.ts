@@ -3,7 +3,14 @@ import { createDefaultEvent } from "./defaultEvent";
 
 const readRecord = vi.fn();
 const writeRecord = vi.fn();
-vi.mock("./eventDb", () => ({ readRecord, writeRecord }));
+const listKeys = vi.fn();
+const deleteRecord = vi.fn();
+vi.mock("./eventDb", () => ({
+  readRecord,
+  writeRecord,
+  listKeys,
+  deleteRecord,
+}));
 
 const getItem = vi.fn();
 let storage: typeof import("./storage");
@@ -14,6 +21,8 @@ beforeEach(async () => {
   vi.resetModules();
   readRecord.mockReset().mockResolvedValue(undefined);
   writeRecord.mockReset().mockResolvedValue(undefined);
+  listKeys.mockReset().mockResolvedValue([]);
+  deleteRecord.mockReset().mockResolvedValue(undefined);
   getItem.mockReset().mockReturnValue(null);
   vi.stubGlobal("localStorage", { getItem });
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -75,6 +84,26 @@ test("keeps a copy of a damaged event", async () => {
     expect.stringMatching(/^damaged-event-/),
     damaged,
   );
+});
+
+test("offers the newest damaged copy until it is deleted", async () => {
+  listKeys.mockResolvedValue(["saved-event", "damaged-event-1", "damaged-event-2"]);
+  readRecord.mockImplementation(async (key) => key === "damaged-event-2" ? { name: "Lost" } : undefined);
+  await storage.loadEventFromStorage();
+  expect(storage.getDamagedCopyKey()).toBe("damaged-event-2");
+  expect(await storage.readDamagedCopy()).toEqual({ name: "Lost" });
+
+  listKeys.mockResolvedValue(["saved-event", "damaged-event-1"]);
+  await storage.deleteDamagedCopy();
+  expect(deleteRecord).toHaveBeenCalledWith("damaged-event-2");
+  expect(storage.getDamagedCopyKey()).toBe("damaged-event-1");
+});
+
+test("an event still opens when looking for damaged copies fails", async () => {
+  readRecord.mockResolvedValue(named("Fine"));
+  listKeys.mockRejectedValue(new Error("no"));
+  expect((await storage.loadEventFromStorage())?.name).toBe("Fine");
+  expect(storage.getSaveStatus()).toBe("ok");
 });
 
 test("knows about unsaved changes while writing and after a failure", async () => {
