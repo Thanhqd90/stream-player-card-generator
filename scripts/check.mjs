@@ -3,7 +3,7 @@
 // Lint may not get worse than LINT_BASELINE. Lower it whenever errors are fixed.
 import { spawn } from "node:child_process";
 
-const LINT_BASELINE = 12;
+const LINT_BASELINE = 11;
 
 const run = (args) =>
   new Promise((resolve) => {

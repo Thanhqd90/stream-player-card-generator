@@ -25,12 +25,15 @@ export function generatePlayerCardFileName(playerHandle: string): string {
 
 // Appends " (2)", " (3)", etc. to keep filenames unique within a batch
 // (e.g. a ZIP export) when two players share a handle after sanitization.
+// Capitals do not count: Windows and Mac see Ace.png and ace.png as one file.
+// `usedNames` holds the names in lower case.
 export function dedupeFileName(
   fileName: string,
   usedNames: Set<string>,
 ): string {
-  if (!usedNames.has(fileName)) {
-    usedNames.add(fileName);
+  const isUsed = (name: string) => usedNames.has(name.toLowerCase());
+  if (!isUsed(fileName)) {
+    usedNames.add(fileName.toLowerCase());
     return fileName;
   }
 
@@ -40,10 +43,10 @@ export function dedupeFileName(
 
   let counter = 2;
   let candidate = `${base} (${counter})${ext}`;
-  while (usedNames.has(candidate)) {
+  while (isUsed(candidate)) {
     counter += 1;
     candidate = `${base} (${counter})${ext}`;
   }
-  usedNames.add(candidate);
+  usedNames.add(candidate.toLowerCase());
   return candidate;
 }

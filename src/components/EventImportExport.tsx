@@ -1,6 +1,7 @@
 import React, { useState, useRef } from "react";
 import { SavedEvent } from "../types/event";
 import { downloadEventJson } from "../utils/exportEvent";
+import { parseEventFile } from "../utils/readEvent";
 import { themeClasses } from "../utils/themeClasses";
 
 interface EventImportExportProps {
@@ -28,54 +29,11 @@ const EventImportExport: React.FC<EventImportExportProps> = ({
     setImportMessage(null);
 
     try {
-      const jsonContent = await file.text();
-      const importedEvent = JSON.parse(jsonContent) as SavedEvent;
-
-      // Validate required properties
-      const requiredProps: (keyof SavedEvent)[] = [
-        "version",
-        "name",
-        "fields",
-        "template",
-        "players",
-      ];
-      const missingProps = requiredProps.filter(
-        (prop) => !(prop in importedEvent),
-      );
-
-      if (missingProps.length > 0) {
-        throw new Error(
-          `Invalid event file: missing required properties: ${missingProps.join(", ")}`,
-        );
-      }
-
-      // Ensure imported fonts exist for older event versions
-      if (!Array.isArray(importedEvent.fonts)) {
-        (importedEvent as any).fonts = [];
-      }
-
-      // Validate structure
-      if (
-        !Array.isArray(importedEvent.fields) ||
-        !Array.isArray(importedEvent.players)
-      ) {
-        throw new Error(
-          "Invalid event file: fields and players must be arrays",
-        );
-      }
-
-      if (
-        typeof importedEvent.template !== "object" ||
-        !importedEvent.template.elements
-      ) {
-        throw new Error("Invalid event file: invalid template structure");
-      }
-
-      onImportEvent(importedEvent as SavedEvent);
+      onImportEvent(parseEventFile(await file.text()));
       setImportMessage("Event imported successfully!");
     } catch (error) {
       setImportMessage(
-        `Import failed: ${error instanceof Error ? error.message : "Invalid JSON file"}`,
+        `Import failed: ${error instanceof Error ? error.message : "the file could not be read."}`,
       );
     } finally {
       setIsImporting(false);

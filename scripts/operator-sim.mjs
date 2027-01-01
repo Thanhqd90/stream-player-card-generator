@@ -347,6 +347,148 @@ async function textInMiddle(browser) {
   });
 }
 
+// A saved event that cannot be opened must not vanish without a word.
+async function damagedEvent(browser) {
+  await mustRun("damaged-event-is-offered", async () => {
+    const page = await open(browser);
+    await stored(page);
+    const damage = { version: 3, name: "Finals", players: [null, { id: "1", values: { handle: "Ace" } }] };
+    await page.evaluate((event) => new Promise((resolve, reject) => {
+      const open = indexedDB.open("player-card-generator", 1);
+      open.onsuccess = () => {
+        const change = open.result.transaction("events", "readwrite");
+        change.objectStore("events").put(event, "saved-event");
+        change.oncomplete = () => { open.result.close(); resolve(); };
+        change.onabort = reject;
+      };
+    }), damage);
+    await page.reload();
+    const notice = page.getByText(/could not be opened/);
+    const told = await notice.waitFor({ timeout: 4000 }).then(() => true, () => false);
+    let copied = false, stays = false, gone = false;
+    if (told) {
+      // The new event works and is saved, and the notice survives a reload.
+      await stored(page);
+      await page.reload();
+      stays = await notice.waitFor({ timeout: 4000 }).then(() => true, () => false);
+      const [d] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download the copy" }).click()]);
+      copied = (await readFile(await d.path(), "utf8")).includes('"Ace"');
+      await page.getByRole("button", { name: "Delete the copy" }).click();
+      await notice.waitFor({ state: "detached", timeout: 4000 });
+      await page.reload();
+      await page.getByText("Players & Export").waitFor();
+      await stored(page);
+      gone = (await notice.count()) === 0;
+    }
+    goal("damaged-event-is-offered", told && stays && copied && gone,
+      `told: ${told}, still there after a reload: ${stays}, copy has the players: ${copied}, gone after deleting it: ${gone}`);
+    await page.context().close();
+  });
+}
+
+// "Last saved" must follow every save, and must not claim one that failed.
+async function lastSaved(browser) {
+  await mustRun("last-saved-is-true", async () => {
+    const page = await open(browser);
+    await stored(page);
+    const label = page.locator("header").getByText(/Last saved|Not saved/);
+    const before = await label.innerText();
+    await page.waitForTimeout(1100); // The time is shown in whole seconds.
+    await page.getByRole("button", { name: /Setup/ }).click();
+    const name = page.getByLabel("Event Name");
+    await name.fill("Finals");
+    await stored(page);
+    const after = await label.innerText();
+    await page.evaluate(() => { IDBObjectStore.prototype.put = () => { throw new DOMException("full", "QuotaExceededError"); }; });
+    await name.fill("Grand Finals");
+    await page.getByText(/changes are not saved/i).waitFor();
+    const failed = await label.innerText();
+    goal("last-saved-is-true", before !== after && /^Last saved/.test(after) && failed === "Not saved",
+      `at first: "${before}", after a change: "${after}", when saving fails: "${failed}"`);
+    await page.context().close();
+  });
+}
+
+// Handles come from sign-up forms, so they may contain anything, even code.
+async function previewTab(browser) {
+  await mustRun("preview-tab-is-safe", async () => {
+    const first = await open(browser);
+    const event = await stored(first);
+    await first.context().close();
+    const handle = '"></title><script>window.opener.document.title = "taken over"</script><b>Ace';
+    event.players = [{ id: "one", values: { handle } }];
+    event.selectedPlayerId = "one";
+    const page = await open(browser, ([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(event)]);
+    const [tab] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: /Preview/ }).click()]);
+    const image = tab.locator("img");
+    await image.waitFor();
+    const alt = await image.getAttribute("alt");
+    const width = await image.evaluate((img) => img.decode().then(() => img.naturalWidth));
+    const safe = (await page.title()) !== "taken over";
+    const title = await tab.title();
+    goal("preview-tab-is-safe", safe && title.includes(handle) && alt.includes(handle) && width === 1000,
+      `code in a handle ran: ${!safe}, full handle in the title: ${title.includes(handle)}, card shown at ${width}px`);
+    await page.context().close();
+  });
+}
+
+// An event file from an older version, or one put together by hand.
+async function oddEventFiles(browser) {
+  await mustRun("event-files-are-checked", async () => {
+    const page = await open(browser);
+    const setup = () => page.getByRole("button", { name: /Setup/ }).click();
+    const upload = async (content) => {
+      await setup();
+      await page.setInputFiles("#import-json", { name: "event.json", mimeType: "application/json", buffer: Buffer.from(content) });
+      await page.getByText(/imported successfully|Import failed/).waitFor();
+      return page.getByText(/imported successfully|Import failed/).innerText();
+    };
+    // Broken files must be refused, and the event kept.
+    const before = await stored(page);
+    const refused = await upload(JSON.stringify({ ...before, players: [null] }));
+    const alive = (await page.getByRole("button", { name: /Players & Export/ }).count()) === 1 && (await stored(page)).id === before.id;
+    let opened = "not tried", names = [], left = [];
+    if (alive) {
+      opened = await upload(JSON.stringify({ version: 1, name: "Old", players: [{ handle: "Ace" }, { handle: "Bee" }] }));
+      names = (await stored(page)).players.map((p) => p.values?.handle);
+      if (names[0]) {
+        await page.getByRole("button", { name: /Players & Export/ }).click();
+        await page.getByTitle("Delete player").first().click();
+        left = (await stored(page)).players.map((p) => p.values.handle);
+      }
+    }
+    goal("event-files-are-checked", /failed/.test(refused) && alive && names.join() === "Ace,Bee" && left.join() === "Bee",
+      `broken file: "${refused}", event kept: ${alive}; old file: "${opened}", players ${names.join(", ")}, after deleting the first: ${left.join(", ")}`);
+    await page.context().close();
+  });
+}
+
+// Two fields with the same name, for example two "Team" fields, stay separate.
+async function sameFieldNames(browser) {
+  await mustRun("same-name-fields-separate", async () => {
+    const page = await open(browser);
+    await page.getByRole("button", { name: /Setup/ }).click();
+    const fields = async () => (await stored(page)).fields;
+    const count = (await fields()).length;
+    for (let i = 0; i < 2; i++) {
+      await page.getByPlaceholder("Field Label").fill("Team");
+      await page.getByRole("button", { name: "Add Field" }).click();
+    }
+    const added = (await fields()).slice(count);
+    await page.getByRole("button", { name: /Players & Export/ }).click();
+    const inputs = page.getByPlaceholder("Enter team");
+    await inputs.nth(0).fill("Red");
+    await inputs.nth(1).fill("Blue");
+    const values = [await inputs.nth(0).inputValue(), await inputs.nth(1).inputValue()];
+    await page.getByRole("button", { name: /Setup/ }).click();
+    await page.getByRole("button", { name: "Delete", exact: true }).last().click();
+    const left = (await fields()).length - count;
+    goal("same-name-fields-separate", new Set(added.map((f) => f.id)).size === 2 && values.join() === "Red,Blue" && left === 1,
+      `ids: ${added.map((f) => f.id).join(", ")}; typed Red and Blue, shown: ${values.join(" and ")}; left after deleting one: ${left}`);
+    await page.context().close();
+  });
+}
+
 // Before there are players, the editor has to show which box is which.
 async function boxNames(browser) {
   await mustRun("editor-names-boxes", async () => {
@@ -1120,7 +1262,7 @@ async function zipInterrupted(browser) {
     await page.close({ runBeforeUnload: true });
     for (let i = 0; i < 20 && !asked.length && !page.isClosed(); i++) await new Promise((r) => setTimeout(r, 50));
     goal("zip-close-asks", asked.includes("beforeunload"), `asked before closing during an export: ${asked.includes("beforeunload")}`);
-    await page.getByRole("button", { name: "Cancel export" }).click({ timeout: 2000 });
+    await page.getByRole("button", { name: "Cancel export" }).click();
     await progress.waitFor({ state: "detached", timeout: 5000 });
     await page.getByRole("button", { name: /Players & Export/ }).click();
     const again = await exportAll.isEnabled();
@@ -1257,7 +1399,7 @@ try {
   if (!up) throw new Error("server did not start");
   stamp("server ready");
   browser = await chromium.launch({ channel: "msedge" }).catch(() => chromium.launch({ channel: "chrome" }));
-  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), cardSize(browser), lockedBox(browser), cardSizeAndBack(browser), boxNames(browser), textInMiddle(browser), photosSurviveReload(browser, fx),
+  await Promise.all([spreadsheets(browser, fx), correctedSpreadsheet(browser, fx), correctedHandle(browser, fx), smallLaptop(browser, fx), logoBeforePhoto(browser, fx), cardSize(browser), lockedBox(browser), cardSizeAndBack(browser), boxNames(browser), sameFieldNames(browser), oddEventFiles(browser), previewTab(browser), lastSaved(browser), damagedEvent(browser), textInMiddle(browser), photosSurviveReload(browser, fx),
     storageFull(browser, fx),
     designAssets(browser, fx), fieldsFromDesign(browser, fx), sampleTextCovered(browser), boxStyles(browser, fx), textSizes(browser, fx), longTextFits(browser), lowBoxes(browser), openTinyText(browser), typedTextIsKept(browser), quickImports(browser), fineTuning(browser), zipInterrupted(browser), zipMatchesPreview(browser, fx)]);
 } catch (error) {

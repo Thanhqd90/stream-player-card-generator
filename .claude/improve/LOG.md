@@ -293,3 +293,45 @@ Unattended, asked for by the user for the next 4 hours. Up to 6 cycles, local co
 - **For you to decide:** nothing.
 
 **Run ended** after 6 of 6 cycles, none parked. All 46 goals pass. Cycles 1 and 2 are live (pull request 4). Cycles 3 to 6 are local commits, not pushed or merged.
+
+## Run 2026-12-31, morning
+- **Order:** items that can lose work or spoil an export were moved to the top. Cycles follow each other directly, as the user asked in the last run.
+
+### Cycle 1, 10:28: zip-name-case
+- **Operator notices:** cards of players such as "Ace" and "ace" no longer overwrite each other when the ZIP is extracted on Windows or Mac. The second is called "ace (2).png".
+- **Simulation:** 46/46 before and after; the item has unit tests that failed before. `zip-can-be-cancelled` failed once under load because of a 2 second click limit. It now has the normal 8 seconds and checks the same things.
+- **Review:** approved. Follow-ups: `zip-reserved-names`, `zip-names-explained`.
+- **For you to decide:** nothing.
+
+### Cycle 2, 10:30: field-ids
+- **Operator notices:** two custom fields with the same name keep separate values. Before, typing in one changed the other, and deleting one deleted both.
+- **Simulation:** 46/47 to 47/47 (new goal `same-name-fields-separate`, which failed before).
+- **Review:** approved. Follow-ups: `same-field-names`, `deleted-field-returns`.
+- **For you to decide:** nothing.
+
+### Cycle 3, 10:31: missing-ids and event-import
+- **Two items in one cycle:** both are solved by one function that every loaded or imported event passes through (`readEvent`).
+- **Operator notices:** a broken event file is refused with a message. Before, it could take the whole page down. Event files from the first versions open with their players. Players, fields and boxes without an id, or with the same one, can be told apart; fields that shared a value both keep it.
+- **Simulation:** 47/48 to 48/48 (new goal `event-files-are-checked`, which failed before). Lint errors 12 to 11, baseline lowered.
+- **Review:** first asked for a change: events of version 2 lost all player data in the conversion, on import (new) and when opened from the oldest storage (since long ago). Fixed with tests, then approved. Follow-ups: `import-summary`, and `damaged-event` was already listed.
+- **For you to decide:** nothing.
+
+### Cycle 4, 10:35: preview-escaping
+- **Operator notices:** nothing, unless a handle from a sign-up form or shared event file contained code. That code ran in the preview tab and could reach the app. Now it is shown as plain text.
+- **Simulation:** 48/49 to 49/49 (new goal `preview-tab-is-safe`, which failed before: the code ran).
+- **Review:** approved, no follow-ups.
+- **For you to decide:** nothing.
+
+### Cycle 5, 10:36: last-saved
+- **Operator notices:** "Last saved" shows the time of the last real save, and "Not saved" when saving fails. Before, it stayed at the time the event was opened.
+- **Simulation:** 49/50 to 50/50 (new goal `last-saved-is-true`, which failed before).
+- **Review:** approved. Follow-up: `not-saved-since`; `two-tabs` was already listed.
+- **For you to decide:** nothing.
+
+### Cycle 6, 10:37: damaged-event
+- **Operator notices:** if a saved event is too damaged to open, a notice says so and offers the copy the app kept, for download or deletion. It stays until the copy is deleted. Before, the operator only saw an empty event.
+- **Simulation:** 50/51 to 51/51 (new goal `damaged-event-is-offered`, which failed before).
+- **Review:** approved. Follow-up: `damaged-event-rest`.
+- **For you to decide:** nothing.
+
+**Run ended** after 6 of 6 cycles, none parked. All 51 goals pass. The commits are local: not pushed or merged.

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { FieldDefinition } from "../types/player";
+import { createFieldId } from "../utils/fieldIds";
 import { themeClasses } from "../utils/themeClasses";
 
 interface FieldManagerProps {
@@ -21,7 +22,7 @@ const FieldManager: React.FC<FieldManagerProps> = ({
     if (!newField.label?.trim()) return;
 
     const field: FieldDefinition = {
-      id: newField.label.toLowerCase().replace(/\s+/g, "_"),
+      id: createFieldId(newField.label, fields),
       label: newField.label.trim(),
       type: newField.type || "text",
       required: newField.required || false,
